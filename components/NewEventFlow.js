@@ -31,7 +31,7 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     return (
       <div className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <button type="button" className="from-preset" onClick={() => go(() => setPicked(undefined))}>
-          <span><b>{picked ? `מסט: ${picked.name}` : 'אירוע ריק'}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : 'ממלאים הכל ידנית.'}</span></span>
+          <span><b>{picked ? `ממפרט: ${picked.name}` : 'אירוע ריק'}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : 'ממלאים הכל ידנית.'}</span></span>
           <span className="swap">החלף</span>
         </button>
         {initial?.missing?.length > 0 && (
@@ -46,19 +46,19 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     <div className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       {presets.length > 0 ? (
         <>
-          <p className="muted">מתחילים מסט שמור, והבמה, השעות וההערות מוכנים. או בונים במה חדשה.</p>
+          <p className="muted">מתחילים ממפרט שמור, והבמה, השעות וההערות מוכנים. או יוצרים מפרט חדש.</p>
           <div className="preset-grid">
             {presets.map((p) => <PresetCard key={p.id} p={p} onClick={() => choose(p)} />)}
           </div>
         </>
       ) : (
         <div className="empty-presets">
-          <b>עוד אין סטים שמורים</b>
-          <p className="muted">בונים במה לאירוע, ובסוף אפשר לשמור אותה כסט, למשל "חתונה 300 איש". מאז כל אירוע כזה נפתח מוכן.</p>
+          <b>עוד אין מפרטים</b>
+          <p className="muted">בונים במה לאירוע, ובסוף אפשר לשמור אותה כמפרט, למשל "חתונה 300 איש". מאז כל אירוע כזה נפתח מוכן.</p>
         </div>
       )}
-      <button type="button" className="btn accent full" onClick={() => choose(null)}>בנה במה חדשה</button>
-      <Link href="/events?past=1" className="small" style={{ alignSelf: 'center', padding: 10 }}>או שכפל אירוע שכבר היה</Link>
+      <button type="button" className="btn accent full" onClick={() => choose(null)}>צור מפרט חדש</button>
+      <Link href="/events?past=1" className="small" style={{ alignSelf: 'center', padding: 10 }}>או שכפל מפרט קיים</Link>
     </div>
   );
 }

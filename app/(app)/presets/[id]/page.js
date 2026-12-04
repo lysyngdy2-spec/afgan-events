@@ -17,7 +17,7 @@ export default async function EditPreset({ params }) {
   if (!preset) notFound();
   return (
     <main className="page">
-      <div className="row"><Link href="/presets" className="small">חזרה</Link><h1 className="display" style={{ fontSize: 22 }}>עריכת סט</h1><span style={{ width: 34 }} /></div>
+      <div className="row"><Link href="/presets" className="small">חזרה</Link><h1 className="display" style={{ fontSize: 22 }}>עריכת מפרט</h1><span style={{ width: 34 }} /></div>
       <PresetBuilder inventory={withGroups(inventory || [])} preset={preset} />
     </main>
   );

@@ -13,7 +13,7 @@ const K = 0.45; // exploded view scales down to make room for the gaps
 // The event's set: an isometric stage that fills up as you add gear.
 // Tap a glowing spot to add to that part of the stage; "פרק לשכבות" lifts the
 // set apart into sound, light, screens and power, like an exploded drawing.
-export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canAdd, onAdded, title = 'הסט של האירוע', readOnly = false }) {
+export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canAdd, onAdded, title = 'המפרט של האירוע', readOnly = false }) {
   const [exploded, setExploded] = useState(false);
   const [zone, setZone] = useState(null);
   const [focus, setFocus] = useState(null); // kind to light up

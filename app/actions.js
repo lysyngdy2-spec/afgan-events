@@ -146,8 +146,8 @@ export async function savePreset(p) {
   const items = (p?.items || [])
     .filter((x) => x && x.name && x.category && Number(x.quantity) > 0)
     .map((x) => ({ category: String(x.category), name: String(x.name).slice(0, 120), quantity: Math.min(999, Math.round(Number(x.quantity))) }));
-  if (!name) return { error: 'צריך שם לסט' };
-  if (!items.length) return { error: 'הסט ריק. הוסף לפחות פריט ציוד אחד.' };
+  if (!name) return { error: 'צריך שם למפרט' };
+  if (!items.length) return { error: 'המפרט ריק. הוסף לפחות פריט ציוד אחד.' };
   const row = {
     name, items, icon: ICONS.includes(p.icon) ? p.icon : 'sound',
     setup_time: hhmm(p.setup_time), start_time: hhmm(p.start_time), end_time: hhmm(p.end_time),
@@ -156,7 +156,7 @@ export async function savePreset(p) {
   };
   const q = p.id ? supabase.from('spec_presets').update(row).eq('id', p.id) : supabase.from('spec_presets').insert(row);
   const { data, error } = await q.select('id, name, icon, items, setup_time, start_time, end_time, notes').single();
-  if (error) return { error: error.code === '23505' ? 'כבר יש סט בשם הזה' : error.message };
+  if (error) return { error: error.code === '23505' ? 'כבר יש מפרט בשם הזה' : error.message };
   // Nir picks gear he owns: anything new in the template joins the warehouse, so events built
   // from it get real items. Existing quantities are never lowered.
   if (isAdmin) {

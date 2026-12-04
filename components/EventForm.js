@@ -85,15 +85,15 @@ export default function EventForm({ initial, members, inventory: initialInventor
 
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <label>שם האירוע<input required value={f.title} onChange={set('title')} placeholder="חתונה כהן" style={{ fontSize: 17 }} /></label>
+      <label>שם האירוע<input required value={f.title} onChange={set('title')} placeholder="שם האירוע" style={{ fontSize: 17 }} /></label>
 
       <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd
         onAdded={(row) => setInventory((inv) => [...inv, row])} />
       {short.length > 0 && <p className="small warn">חלק מהציוד תפוס באירוע אחר באותן שעות. אפשר להשלים מספק השכרה.</p>}
       {chosen.length > 0 && (
         <div className="row" style={{ gap: 8 }}>
-          <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="שמור את הסט, למשל חתונה 300 איש" aria-label="שם לסט" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); keepPreset(); } }} />
-          <button type="button" className="btn ghost" style={{ flexShrink: 0 }} onClick={keepPreset}>שמור סט</button>
+          <input value={presetName} onChange={(e) => setPresetName(e.target.value)} placeholder="שמור את המפרט, למשל חתונה 300 איש" aria-label="שם למפרט" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); keepPreset(); } }} />
+          <button type="button" className="btn ghost" style={{ flexShrink: 0 }} onClick={keepPreset}>שמור מפרט</button>
         </div>
       )}
       {presetMsg && <p className="small" style={{ color: 'var(--green)' }} role="status">{presetMsg}</p>}
