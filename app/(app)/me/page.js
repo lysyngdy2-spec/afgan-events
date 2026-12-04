@@ -4,6 +4,7 @@ import CalendarLinks from '@/components/CalendarLinks';
 import SignOutButton from '@/components/SignOutButton';
 import ReplayTour from '@/components/ReplayTour';
 import GearCameraButton from '@/components/GearCameraButton';
+import ImportGearList from '@/components/ImportGearList';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,7 @@ export default async function Me() {
         <h1 className="display" style={{ fontSize: 30 }}>{p.name}</h1>
         <p className="muted" dir="ltr" style={{ textAlign: 'end' }}>{p.email}</p>
         <GearCameraButton />
+        {me.isAdmin && <ImportGearList />}
         <form action={savePhone} className="glass card">
           <label>טלפון (כדי שהצוות יוכל להתקשר אליך)<input name="phone" type="tel" dir="ltr" defaultValue={p.phone || ''} /></label>
           <button className="btn">שמור</button>
