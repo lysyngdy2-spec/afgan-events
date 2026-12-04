@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import CalendarButton from '@/components/CalendarButton';
 import AnswerButtons from '@/components/AnswerButtons';
 import EventSetupFigure from '@/components/EventSetupFigure';
+import LoadChecklist from '@/components/LoadChecklist';
 import { withGroups } from '@/lib/catalogGroups';
 import { getMe, getClient } from '@/lib/session';
 import { hm, shekel, dayName, shortDate, daysUntil, wazeUrl } from '@/lib/format';
@@ -18,7 +19,7 @@ export default async function EventPage({ params, searchParams }) {
   const [me, { data: e }, { data: vendors }, { data: finRow }] = await Promise.all([
     getMe(),
     supabase.from('events')
-      .select('*, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, equipment(id, name, category, catalog_group))')
+      .select('*, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group))')
       .eq('id', id).maybeSingle(),
     supabase.rpc('event_vendor_info', { eid: id }),
     supabase.from('event_finance').select('*').eq('event_id', id).maybeSingle(),
@@ -26,8 +27,7 @@ export default async function EventPage({ params, searchParams }) {
   if (!e) notFound();
   const fin = me.isAdmin ? finRow : null;
   const mine = e.event_staff.find((s) => s.user_id === me.user.id);
-  const byCat = {};
-  for (const x of e.event_equipment) (byCat[x.equipment.category] ||= []).push(x);
+  const gear = e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity, loaded_at: x.loaded_at, loader: x.profiles?.name || null }));
   const statusLabel = { confirmed: ['אישר', 'var(--green)'], pending: ['ממתין', 'var(--amber)'], declined: ['לא יכול', 'var(--red-text)'] };
 
   return (
@@ -83,16 +83,9 @@ export default async function EventPage({ params, searchParams }) {
           </section>
         )}
 
-        <section className="glass card">
-          <h2 style={{ fontSize: 16 }}>מפרט ציוד</h2>
-          {e.event_equipment.length === 0 && <p className="muted small">לא הוגדר מפרט.</p>}
-          {Object.entries(byCat).map(([cat, items]) => (
-            <div key={cat}>
-              <p className="small muted" style={{ fontWeight: 500, marginTop: 6 }}>{cat}</p>
-              {items.map((x) => <div key={x.equipment.name} className="list-row"><bdi>{x.equipment.name}</bdi><span className="qty">{x.quantity}</span></div>)}
-            </div>
-          ))}
-        </section>
+        {gear.length === 0
+          ? <section className="glass card"><h2 style={{ fontSize: 16 }}>מפרט ציוד</h2><p className="muted small">לא הוגדר מפרט.</p></section>
+          : <LoadChecklist eventId={id} items={gear} canTick={me.canEdit || !!mine} />}
 
         {e.event_equipment.length > 0 && (
           <EventSetupFigure items={withGroups(e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity })))} />
