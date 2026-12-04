@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { importGearList } from '@/app/gearImportActions';
 import { GEAR_TYPES } from '@/lib/setMap';
+import { CATS } from '@/lib/gearCats';
 import './gear-import.css';
 
 const LONG_SIDE = 2000;
@@ -185,7 +186,13 @@ function Importer({ onClose, onDone }) {
                         <span className="imp-sub">
                           <span className="imp-new">חדש</span>
                           <select className="imp-type" value={l.type} onChange={(e) => patch(l.key, { type: e.target.value })} aria-label="סוג">
-                            {GEAR_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                            {CATS.map((c) => (
+                              <optgroup key={c.id} label={c.name}>
+                                {c.subs.flatMap((sb) => GEAR_TYPES.filter((t) => t.sub === sb.id).map((t, _, all) => (
+                                  <option key={t.id} value={t.id}>{all.length > 1 ? `${sb.name} · ${t.label}` : sb.name}</option>
+                                )))}
+                              </optgroup>
+                            ))}
                           </select>
                         </span>
                       </>

@@ -12,7 +12,7 @@ export default async function EditPreset({ params }) {
   const { id } = await params;
   const [{ data: preset }, { data: inventory }] = await Promise.all([
     me.supabase.from('spec_presets').select('id, name, icon, items, setup_time, start_time, end_time, notes').eq('id', id).maybeSingle(),
-    me.supabase.from('equipment').select('id, category, name, quantity, photo_url, tone, catalog_group'),
+    me.supabase.from('equipment').select('id, category, name, quantity, photo_url, tone, section, catalog_group'),
   ]);
   if (!preset) notFound();
   return (
