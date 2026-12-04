@@ -6,7 +6,7 @@
 alter table public.events add column if not exists cancelled_at timestamptz;
 
 create or replace function public.stamp_cancelled_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   if new.status = 'cancelled' and (tg_op = 'INSERT' or old.status is distinct from 'cancelled') then
     new.cancelled_at := now();
@@ -16,8 +16,7 @@ begin
   return new;
 end $$;
 
-drop trigger if exists events_cancelled_at on public.events;
-create trigger events_cancelled_at
+create or replace trigger events_cancelled_at
   before insert or update of status on public.events
   for each row execute function public.stamp_cancelled_at();
 
@@ -37,5 +36,5 @@ $$;
 revoke all on function public.purge_cancelled_events() from public, anon, authenticated;
 
 create extension if not exists pg_cron;
-select cron.unschedule(jobid) from cron.job where jobname = 'purge-cancelled-events';
+-- cron.schedule with an existing job name updates that job, so this is safe to re-run.
 select cron.schedule('purge-cancelled-events', '7 * * * *', 'select public.purge_cancelled_events()');
