@@ -4,11 +4,12 @@ import { go } from '@/lib/vt';
 import Link from 'next/link';
 import EventForm from './EventForm';
 import PresetCard from './PresetCard';
+import RiderImport from './RiderImport';
 
 // Step 1: pick one of your own templates (or start blank). Step 2: the normal form, filled in.
 export default function NewEventFlow({ inventory, members, presets, isAdmin, myEmail }) {
-  // undefined = still choosing, null = blank. No saved sets yet: straight to the stage.
-  const [picked, setPicked] = useState(presets.length ? undefined : null);
+  // undefined = still choosing (saved spec, client rider or blank), null = blank.
+  const [picked, setPicked] = useState(undefined);
   const byModel = useMemo(() => new Map(inventory.map((i) => [`${i.category}|${i.name}`, i])), [inventory]);
 
   const initial = useMemo(() => {
@@ -26,6 +27,11 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
   }, [picked, byModel]);
 
   const choose = (p) => go(() => { setPicked(p); window.scrollTo({ top: 0 }); });
+  // Building from the client's rider: its own screen, then the form like any saved spec.
+  const [rider, setRider] = useState(false);
+  if (rider && picked === undefined) {
+    return <RiderImport inventory={inventory} onBack={() => go(() => setRider(false))} onDone={(p) => { setRider(false); choose(p); }} />;
+  }
 
   if (picked !== undefined) {
     return (
@@ -44,6 +50,11 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
 
   return (
     <div className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <button type="button" className="rider-entry" onClick={() => go(() => { setRider(true); window.scrollTo({ top: 0 }); })}>
+        <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
+        <span><b>הוספה לפי מפרט לקוח</b><span className="small muted">PDF, צילום או טקסט. נבדק מול המחסן, עם חלופות למה שאין.</span></span>
+      </button>
+
       {presets.length > 0 ? (
         <>
           <p className="muted">מתחילים ממפרט שמור, והבמה, השעות וההערות מוכנים. או יוצרים מפרט חדש.</p>
