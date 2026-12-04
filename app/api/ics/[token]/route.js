@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const utc = (d) => new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
 // RFC 5545: lines max 75 octets, continuation starts with a space.
 const fold = (line) => {
   const out = []; let cur = ''; let len = 0;
@@ -24,7 +24,7 @@ export async function GET(_req, { params }) {
     auth: { persistSession: false },
   });
   const { data, error } = await supabase.rpc('calendar_feed', { p_token: token });
-  if (error) return new Response('Error', { status: 500 });
+  if (error) return new Response('Error', { status: 500, headers: { 'Cache-Control': 'no-store' } });
 
   const now = utc(Date.now());
   const lines = [
@@ -65,6 +65,7 @@ export async function GET(_req, { params }) {
       'Content-Type': 'text/calendar; charset=utf-8',
       'Content-Disposition': 'inline; filename="afgan-sl.ics"',
       'Cache-Control': 'private, max-age=300',
+      'X-Robots-Tag': 'noindex',
     },
   });
 }

@@ -8,7 +8,8 @@ export async function POST(request) {
   const origin = new URL(request.url).origin;
   const fail = () => NextResponse.redirect(`${origin}/login?e=1`, 303);
 
-  const form = await request.formData();
+  let form;
+  try { form = await request.formData(); } catch { return fail(); }
   const credential = form.get('credential');
   const store = await cookies();
   const nonce = store.get('g_nonce')?.value;

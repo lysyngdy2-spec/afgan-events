@@ -2,27 +2,52 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getMe, requireAdmin } from '@/lib/session';
+import { GEAR_TYPES } from '@/lib/setMap';
+import { isSection } from '@/lib/gearCats';
 
-const clean = (v) => (typeof v === 'string' ? v.trim() || null : v ?? null);
+// Server actions are public POST endpoints: every one checks the role itself (RLS checks again),
+// and everything from the browser is validated here before it reaches the database.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isId = (v) => typeof v === 'string' && UUID.test(v);
+const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const time = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(v) ? v : null);
+// Trimmed text, cut to max, or null.
+const clean = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) || null : null);
+const whole = (v, max = 999) => Math.max(0, Math.min(max, Math.round(Number(v)) || 0));
+const money = (v) => { const x = Number(v || 0); return Number.isFinite(x) ? Math.max(0, Math.min(9_999_999, Math.round(x * 100) / 100)) : 0; };
+const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+const CATEGORIES = new Set(GEAR_TYPES.map((t) => t.category));
+const EVENT_STATUS = ['draft', 'confirmed', 'done', 'cancelled'];
+const PAY_STATUS = ['unpaid', 'deposit', 'paid'];
 
 export async function answerAssignment(eventId, status) {
   const { supabase, user } = await getMe();
-  if (!['confirmed', 'declined'].includes(status)) return;
+  if (!isId(eventId) || !['confirmed', 'declined'].includes(status)) return;
   await supabase.from('event_staff').update({ status }).eq('event_id', eventId).eq('user_id', user.id);
   revalidatePath('/');
   revalidatePath(`/events/${eventId}`);
 }
 
-// data comes from EventForm as one object.
+// data comes from EventForm as one object. Only the fields below are read from it.
 export async function saveEvent(data) {
   const { supabase, user, isAdmin, canEdit } = await getMe();
   if (!canEdit) return { error: 'אין הרשאה' };
-  if (!data.title || !data.event_date || !data.start_time || !data.end_time) return { error: 'חסרים שם, תאריך או שעות' };
+  if (!data || typeof data !== 'object') return { error: 'חסרים שם, תאריך או שעות' };
+  const title = clean(data.title, 120);
+  const start_time = time(data.start_time);
+  const end_time = time(data.end_time);
+  if (!title || !isDate(data.event_date) || !start_time || !end_time) return { error: 'חסרים שם, תאריך או שעות' };
+  if (data.setup_time && !time(data.setup_time)) return { error: 'שעת ההקמה לא תקינה' };
+  if (data.id && !isId(data.id)) return { error: 'האירוע לא נמצא' };
+  if (list(data.equipment, Infinity).length > 500 || list(data.crew, Infinity).length > 200 || list(data.vendors, Infinity).length > 50) {
+    return { error: 'יותר מדי פריטים באירוע אחד' };
+  }
 
   const row = {
-    title: clean(data.title), event_date: data.event_date, setup_time: clean(data.setup_time),
-    start_time: data.start_time, end_time: data.end_time, location: clean(data.location), notes: clean(data.notes),
-    contact_name: clean(data.contact_name), contact_phone: clean(data.contact_phone), status: data.status || 'confirmed',
+    title, event_date: data.event_date, setup_time: time(data.setup_time),
+    start_time, end_time, location: clean(data.location, 300), notes: clean(data.notes, 4000),
+    contact_name: clean(data.contact_name, 120), contact_phone: clean(data.contact_phone, 40),
+    status: EVENT_STATUS.includes(data.status) ? data.status : 'confirmed',
     updated_at: new Date().toISOString(),
   };
   let id = data.id;
@@ -35,26 +60,35 @@ export async function saveEvent(data) {
     id = ins.id;
   }
 
-  // Crew: keep answers of people who stay, add new as pending. Equipment: replace.
-  const [{ data: oldCrew }] = await Promise.all([
+  // Crew: keep answers of people who stay, add new as pending.
+  // Equipment: drop removed lines, upsert the rest so "loaded" ticks survive an edit.
+  // Only the three key columns are sent, so the upsert never touches loaded_at / loaded_by.
+  const eqQty = new Map();
+  for (const x of list(data.equipment, 500)) {
+    const quantity = whole(x?.quantity, 9999);
+    if (isId(x?.id) && quantity > 0) eqQty.set(x.id, quantity);
+  }
+  const eq = [...eqQty].map(([equipment_id, quantity]) => ({ event_id: id, equipment_id, quantity }));
+  const dropEq = supabase.from('event_equipment').delete().eq('event_id', id);
+  const [{ data: oldCrew }, dropped] = await Promise.all([
     supabase.from('event_staff').select('user_id').eq('event_id', id),
-    supabase.from('event_equipment').delete().eq('event_id', id),
+    eq.length ? dropEq.not('equipment_id', 'in', `(${eq.map((x) => x.equipment_id).join(',')})`) : dropEq,
   ]);
-  const keep = new Set(data.crew || []);
+  if (dropped.error) return { error: 'האירוע נשמר, אבל הציוד לא: ' + dropped.error.message, id };
+  const keep = new Set(list(data.crew, 200).filter(isId));
   const gone = (oldCrew || []).map((c) => c.user_id).filter((u) => !keep.has(u));
   const had = new Set((oldCrew || []).map((c) => c.user_id));
   const added = [...keep].filter((u) => !had.has(u)).map((u) => ({ event_id: id, user_id: u }));
-  const eq = (data.equipment || []).filter((x) => x.quantity > 0).map((x) => ({ event_id: id, equipment_id: x.id, quantity: x.quantity }));
   // Money and vendors don't depend on the crew/equipment writes, so all of it goes out together.
   const adminWork = isAdmin ? (async () => {
-    const vs = (data.vendors || []).filter((v) => v.name).map((v) => ({
-      event_id: id, type: v.type || 'ספק', name: v.name, arrival_time: clean(v.arrival_time),
-      cost: Number(v.cost || 0), paid_by: v.paid_by === 'client' ? 'client' : 'us', status: v.status === 'confirmed' ? 'confirmed' : 'pending',
+    const vs = list(data.vendors, 50).filter((v) => clean(v?.name)).map((v) => ({
+      event_id: id, type: clean(v.type, 40) || 'ספק', name: clean(v.name, 120), arrival_time: time(v.arrival_time),
+      cost: money(v.cost), paid_by: v.paid_by === 'client' ? 'client' : 'us', status: v.status === 'confirmed' ? 'confirmed' : 'pending',
     }));
     const [fin, del] = await Promise.all([
       supabase.from('event_finance').upsert({
-        event_id: id, price: Number(data.price || 0), payment_status: data.payment_status || 'unpaid',
-        client_name: clean(data.client_name), client_phone: clean(data.client_phone),
+        event_id: id, price: money(data.price), payment_status: PAY_STATUS.includes(data.payment_status) ? data.payment_status : 'unpaid',
+        client_name: clean(data.client_name, 120), client_phone: clean(data.client_phone, 40),
       }),
       supabase.from('event_vendors').delete().eq('event_id', id),
     ]);
@@ -64,7 +98,7 @@ export async function saveEvent(data) {
   const results = await Promise.all([
     gone.length ? supabase.from('event_staff').delete().eq('event_id', id).in('user_id', gone) : {},
     added.length ? supabase.from('event_staff').insert(added) : {},
-    eq.length ? supabase.from('event_equipment').insert(eq) : {},
+    eq.length ? supabase.from('event_equipment').upsert(eq, { onConflict: 'event_id,equipment_id' }) : {},
     adminWork,
   ]);
   const failed = results.find((r) => r.error);
@@ -78,6 +112,7 @@ export async function saveEvent(data) {
 export async function deleteEvent(id) {
   const { supabase, canEdit } = await getMe();
   if (!canEdit) return { error: 'אין הרשאה' };
+  if (!isId(id)) return { error: 'האירוע לא נמצא' };
   const { error } = await supabase.from('events').update({ status: 'cancelled', updated_at: new Date().toISOString() }).eq('id', id);
   revalidatePath('/');
   revalidatePath('/events');
@@ -87,7 +122,7 @@ export async function deleteEvent(id) {
 // What the browser needs to write this event into Google Calendar. No money.
 export async function calendarPayload(id) {
   const { supabase, canEdit, profile } = await getMe();
-  if (!canEdit) return null;
+  if (!canEdit || !isId(id)) return null;
   const { data: e } = await supabase.from('events')
     .select('id, title, event_date, setup_time, start_time, end_time, location, notes, status, google_event_id, event_staff(status, profiles(email, name))')
     .eq('id', id).maybeSingle();
@@ -117,14 +152,14 @@ export async function calendarPayload(id) {
 
 export async function setGoogleEventId(id, googleId) {
   const { supabase, canEdit } = await getMe();
-  if (!canEdit) return;
+  if (!canEdit || !isId(id)) return;
   await supabase.from('events').update({ google_event_id: googleId ? String(googleId).slice(0, 200) : null }).eq('id', id);
 }
 
 export async function clashes(p) {
   const { supabase, canEdit } = await getMe();
-  if (!canEdit || !p.event_date || !p.start_time || !p.end_time) return { staff: [], booked: [] };
-  const args = { p_date: p.event_date, p_setup: p.setup_time || null, p_start: p.start_time, p_end: p.end_time, p_exclude: p.id || null };
+  if (!canEdit || !p || !isDate(p.event_date) || !time(p.start_time) || !time(p.end_time)) return { staff: [], booked: [] };
+  const args = { p_date: p.event_date, p_setup: time(p.setup_time), p_start: p.start_time, p_end: p.end_time, p_exclude: isId(p.id) ? p.id : null };
   const [{ data: staff }, { data: booked }] = await Promise.all([
     supabase.rpc('staff_clashes', args),
     supabase.rpc('equipment_booked', args),
@@ -139,27 +174,28 @@ const hhmm = (t) => (/^\d{2}:\d{2}/.test(t || '') ? t.slice(0, 5) : null);
 export async function savePreset(p) {
   const { supabase, user, canEdit, isAdmin } = await getMe();
   if (!canEdit) return { error: 'אין הרשאה' };
-  const name = String(p?.name || '').trim().slice(0, 60);
-  const items = (p?.items || [])
-    .filter((x) => x && x.name && x.category && Number(x.quantity) > 0)
-    .map((x) => ({ category: String(x.category), name: String(x.name).slice(0, 120), quantity: Math.min(999, Math.round(Number(x.quantity))) }));
-  if (!name) return { error: 'צריך שם לסט' };
-  if (!items.length) return { error: 'הסט ריק. הוסף לפחות פריט ציוד אחד.' };
+  if (!p || typeof p !== 'object' || (p.id && !isId(p.id))) return { error: 'המפרט לא נמצא' };
+  const name = clean(p.name, 60) || '';
+  const items = list(p.items, 300)
+    .map((x) => ({ category: clean(x?.category, 60), name: clean(x?.name, 120), quantity: whole(x?.quantity) }))
+    .filter((x) => x.category && x.name && x.quantity > 0);
+  if (!name) return { error: 'צריך שם למפרט' };
+  if (!items.length) return { error: 'המפרט ריק. הוסף לפחות פריט ציוד אחד.' };
   const row = {
     name, items, icon: ICONS.includes(p.icon) ? p.icon : 'sound',
     setup_time: hhmm(p.setup_time), start_time: hhmm(p.start_time), end_time: hhmm(p.end_time),
-    notes: String(p.notes || '').trim().slice(0, 1000) || null,
+    notes: clean(p.notes, 1000),
     created_by: user.id, updated_at: new Date().toISOString(),
   };
   const q = p.id ? supabase.from('spec_presets').update(row).eq('id', p.id) : supabase.from('spec_presets').insert(row);
   const { data, error } = await q.select('id, name, icon, items, setup_time, start_time, end_time, notes').single();
-  if (error) return { error: error.code === '23505' ? 'כבר יש סט בשם הזה' : error.message };
+  if (error) return { error: error.code === '23505' ? 'כבר יש מפרט בשם הזה' : error.message };
   // Nir picks gear he owns: anything new in the template joins the warehouse, so events built
   // from it get real items. Existing quantities are never lowered.
   if (isAdmin) {
     const { data: have } = await supabase.from('equipment').select('category, name');
     const known = new Set((have || []).map((e) => `${e.category}|${e.name}`));
-    const add = items.filter((x) => !known.has(`${x.category}|${x.name}`));
+    const add = items.filter((x) => CATEGORIES.has(x.category) && !known.has(`${x.category}|${x.name}`));
     if (add.length) await supabase.from('equipment').insert(add);
   }
   revalidatePath('/presets');
@@ -170,6 +206,7 @@ export async function savePreset(p) {
 export async function deletePreset(id) {
   const { supabase, canEdit } = await getMe();
   if (!canEdit) return { error: 'אין הרשאה' };
+  if (!isId(id)) return { error: 'המפרט לא נמצא' };
   const { error } = await supabase.from('spec_presets').delete().eq('id', id);
   revalidatePath('/presets');
   revalidatePath('/events/new');
@@ -179,29 +216,31 @@ export async function deletePreset(id) {
 // Team
 export async function saveMember(form) {
   const { supabase } = await requireAdmin();
-  const email = String(form.get('email') || '').trim().toLowerCase();
-  const name = String(form.get('name') || '').trim();
-  if (!email.includes('@') || !name) return;
+  const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 254);
+  const name = String(form.get('name') || '').trim().slice(0, 80);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !name) return;
   await supabase.from('members').upsert({
     email, name, role: form.get('role') === 'admin' ? 'admin' : 'worker',
     can_edit_events: form.get('can_edit') === 'on', active: true,
   });
-  await supabase.from('rates').upsert({ email, rate_type: form.get('rate_type') === 'hour' ? 'hour' : 'day', amount: Number(form.get('rate') || 0) });
+  await supabase.from('rates').upsert({ email, rate_type: form.get('rate_type') === 'hour' ? 'hour' : 'day', amount: money(form.get('rate')) });
   revalidatePath('/team');
 }
 
 export async function setMemberActive(email, active) {
   const { supabase, profile } = await requireAdmin();
-  if (email === profile.email) return;
-  await supabase.from('members').update({ active }).eq('email', email);
+  if (typeof email !== 'string' || !email || email === profile.email) return;
+  await supabase.from('members').update({ active: active === true }).eq('email', email);
   revalidatePath('/team');
 }
 
 // Inventory
 export async function saveInventory(category, items) {
   const { supabase } = await requireAdmin();
-  const keep = items.filter((it) => it.quantity > 0).map((it) => ({ category, name: it.name, quantity: it.quantity }));
-  const drop = items.filter((it) => !(it.quantity > 0)).map((it) => it.name);
+  if (!CATEGORIES.has(category) || !Array.isArray(items) || items.length > 500) return { error: 'הרשימה לא תקינה' };
+  const rows = items.map((it) => ({ name: clean(it?.name, 120), quantity: whole(it?.quantity) })).filter((it) => it.name);
+  const keep = rows.filter((it) => it.quantity > 0).map((it) => ({ category, name: it.name, quantity: it.quantity }));
+  const drop = rows.filter((it) => !(it.quantity > 0)).map((it) => it.name);
   const [a, b] = await Promise.all([
     keep.length ? supabase.from('equipment').upsert(keep, { onConflict: 'category,name' }) : {},
     drop.length ? supabase.from('equipment').delete().eq('category', category).in('name', drop) : {},
@@ -214,15 +253,17 @@ export async function saveInventory(category, items) {
 // Money
 export async function addExpense(form) {
   const { supabase } = await requireAdmin();
-  const amount = Number(form.get('amount'));
-  const description = String(form.get('description') || '').trim();
+  const amount = money(form.get('amount'));
+  const description = String(form.get('description') || '').trim().slice(0, 300);
+  const spentOn = form.get('spent_on');
   if (!amount || !description) return;
-  await supabase.from('expenses').insert({ amount, description, spent_on: form.get('spent_on') || undefined });
+  await supabase.from('expenses').insert({ amount, description, spent_on: isDate(spentOn) ? spentOn : undefined });
   revalidatePath('/money');
 }
 
 export async function setPayment(eventId, payment_status) {
   const { supabase } = await requireAdmin();
+  if (!isId(eventId) || !PAY_STATUS.includes(payment_status)) return;
   await supabase.from('event_finance').upsert({ event_id: eventId, payment_status }, { onConflict: 'event_id' });
   revalidatePath('/money');
 }
@@ -230,17 +271,19 @@ export async function setPayment(eventId, payment_status) {
 // Gear from a photo: any member may add a new model to the warehouse.
 export async function addGear(g) {
   const { supabase, user } = await getMe();
-  const name = String(g?.name || '').trim().slice(0, 80);
-  const category = String(g?.category || '').trim();
-  const quantity = Math.max(1, Math.min(999, Math.round(Number(g?.quantity) || 1)));
+  const name = clean(g?.name, 80);
+  const category = clean(g?.category, 60);
+  const quantity = Math.max(1, whole(g?.quantity));
   if (!name || !category) return { error: 'חסרים שם וסוג' };
+  if (!CATEGORIES.has(category)) return { error: 'סוג הציוד לא מוכר' };
   const base = `${String(process.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/+$/, '')}/storage/v1/object/public/equipment/${user.id}/`;
   const tail = typeof g.photo_url === 'string' && g.photo_url.startsWith(base) ? g.photo_url.slice(base.length) : '';
   const photo_url = /^[0-9a-f-]{36}\.(webp|jpg)$/.test(tail) ? g.photo_url : null;
   const tone = /^#[0-9a-fA-F]{6}$/.test(g?.tone || '') ? g.tone : null;
+  const section = isSection(g?.section) ? g.section : null;
   const { data, error } = await supabase.from('equipment')
-    .insert({ category, name, quantity, photo_url, tone, catalog_group: g.group || null, added_by: user.id })
-    .select('id, category, name, quantity, photo_url, tone, catalog_group').single();
+    .insert({ category, name, quantity, photo_url, tone, section, catalog_group: clean(g?.group, 80), added_by: user.id })
+    .select('id, category, name, quantity, photo_url, tone, section, catalog_group').single();
   if (error) return { error: error.code === '23505' ? 'הדגם הזה כבר במחסן' : error.message };
   for (const path of ['/inventory', '/events/new', '/presets/new']) revalidatePath(path);
   return { row: { ...data, group: data.catalog_group } };

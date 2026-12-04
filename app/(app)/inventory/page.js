@@ -1,13 +1,14 @@
 import InventoryPicker from '@/components/InventoryPicker';
 import GearCameraButton from '@/components/GearCameraButton';
-import { requireAdmin } from '@/lib/session';
+import ImportGearList from '@/components/ImportGearList';
+import { requireAdmin, getClient } from '@/lib/session';
 import catalog from '@/lib/catalog.json';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Inventory() {
-  const me = await requireAdmin();
-  const { data: owned } = await me.supabase.from('equipment').select('category, name, quantity');
+  const supabase = await getClient();
+  const [, { data: owned }] = await Promise.all([requireAdmin(), supabase.from('equipment').select('category, name, quantity')]);
   return (
     <>
       <main className="page">
@@ -15,7 +16,8 @@ export default async function Inventory() {
           <h1 className="display" style={{ fontSize: 28 }}>מה יש לך במחסן?</h1>
           <p className="muted">לוחצים על קטגוריה, מסמנים מה יש וכמה. הדגמים כבר כאן, אין צורך להקליד.</p>
         </div>
-        <GearCameraButton sub="הדרך הכי מהירה: מצלמים כל פריט ונותנים לו שם" />
+        <ImportGearList />
+        <GearCameraButton sub="פריט בודד: מצלמים ונותנים לו שם" />
         <InventoryPicker catalog={catalog} owned={owned || []} />
       </main>
     </>

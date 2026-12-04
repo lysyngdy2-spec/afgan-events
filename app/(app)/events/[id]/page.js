@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import CalendarButton from '@/components/CalendarButton';
 import AnswerButtons from '@/components/AnswerButtons';
 import EventSetupFigure from '@/components/EventSetupFigure';
+import LoadChecklist from '@/components/LoadChecklist';
 import { withGroups } from '@/lib/catalogGroups';
 import { getMe, getClient } from '@/lib/session';
 import { hm, shekel, dayName, shortDate, daysUntil, wazeUrl } from '@/lib/format';
@@ -18,16 +19,15 @@ export default async function EventPage({ params, searchParams }) {
   const [me, { data: e }, { data: vendors }, { data: finRow }] = await Promise.all([
     getMe(),
     supabase.from('events')
-      .select('*, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, equipment(id, name, category, catalog_group))')
+      .select('id, title, status, cancelled_at, google_event_id, event_date, setup_time, start_time, end_time, location, notes, contact_name, contact_phone, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group, section))')
       .eq('id', id).maybeSingle(),
     supabase.rpc('event_vendor_info', { eid: id }),
-    supabase.from('event_finance').select('*').eq('event_id', id).maybeSingle(),
+    supabase.from('event_finance').select('price, payment_status, client_name, client_phone').eq('event_id', id).maybeSingle(),
   ]);
   if (!e) notFound();
   const fin = me.isAdmin ? finRow : null;
   const mine = e.event_staff.find((s) => s.user_id === me.user.id);
-  const byCat = {};
-  for (const x of e.event_equipment) (byCat[x.equipment.category] ||= []).push(x);
+  const gear = e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity, loaded_at: x.loaded_at, loader: x.profiles?.name || null }));
   const statusLabel = { confirmed: ['אישר', 'var(--green)'], pending: ['ממתין', 'var(--amber)'], declined: ['לא יכול', 'var(--red-text)'] };
 
   return (
@@ -47,8 +47,9 @@ export default async function EventPage({ params, searchParams }) {
             <span className="small" style={{ color: '#E8DCC4' }}>{dayName(e.event_date)} {shortDate(e.event_date)}</span>
           </div>
           <h1 style={{ fontSize: 24 }}>{e.title}{e.status === 'cancelled' ? ' (בוטל)' : ''}</h1>
+          {e.status === 'cancelled' && e.cancelled_at && <p className="small" style={{ color: 'var(--red-text)' }}>בוטל. יימחק אוטומטית ב־{shortDate(new Date(new Date(e.cancelled_at).getTime() + 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }))}</p>}
           <div className="grid3">
-            {[['הקמה', e.setup_time], ['התחלה', e.start_time], ['סיום', e.end_time]].map(([l, t]) => (
+            {[['הקמה', e.setup_time], ['התחלה', e.start_time], ['פירוק', e.end_time]].map(([l, t]) => (
               <div key={l} style={{ background: 'rgba(0,0,0,0.28)', borderRadius: 14, padding: '10px 12px' }}>
                 <div className="small" style={{ color: '#E8DCC4' }}>{l}</div>
                 <div style={{ fontSize: 19, fontWeight: 700 }}><bdi>{hm(t) || '—'}</bdi></div>
@@ -83,16 +84,9 @@ export default async function EventPage({ params, searchParams }) {
           </section>
         )}
 
-        <section className="glass card">
-          <h2 style={{ fontSize: 16 }}>מפרט ציוד</h2>
-          {e.event_equipment.length === 0 && <p className="muted small">לא הוגדר מפרט.</p>}
-          {Object.entries(byCat).map(([cat, items]) => (
-            <div key={cat}>
-              <p className="small muted" style={{ fontWeight: 500, marginTop: 6 }}>{cat}</p>
-              {items.map((x) => <div key={x.equipment.name} className="list-row"><bdi>{x.equipment.name}</bdi><span className="qty">{x.quantity}</span></div>)}
-            </div>
-          ))}
-        </section>
+        {gear.length === 0
+          ? <section className="glass card"><h2 style={{ fontSize: 16 }}>מפרט ציוד</h2><p className="muted small">לא הוגדר מפרט.</p></section>
+          : <LoadChecklist eventId={id} eventDate={e.event_date} items={gear} canTick={me.canEdit || !!mine} />}
 
         {e.event_equipment.length > 0 && (
           <EventSetupFigure items={withGroups(e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity })))} />

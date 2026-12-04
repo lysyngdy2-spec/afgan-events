@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePreset, deletePreset } from '@/app/actions';
 import PresetIcon, { PRESET_ICONS } from './PresetIcon';
@@ -11,6 +11,8 @@ const key = (x) => `${x.category}|${x.name}`;
 export default function PresetBuilder({ inventory: initialInventory, preset, then }) {
   const router = useRouter();
   const [inventory, setInventory] = useState(initialInventory);
+  // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
+  const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
   const [name, setName] = useState(preset?.name || '');
   const [icon, setIcon] = useState(preset?.icon || 'sound');
   const byKey = useMemo(() => new Map(initialInventory.map((i) => [key(i), i.id])), [initialInventory]);
@@ -43,7 +45,7 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   return (
     <div className="builder">
       <label className="name-field">
-        <span>שם הסט</span>
+        <span>שם המפרט</span>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: חתונה 300 איש" maxLength={60} autoFocus={!preset} />
       </label>
 
@@ -55,9 +57,8 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
         ))}
       </div>
 
-      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} canAdd title="הציוד בסט"
-        onAdded={(row) => setInventory((inv) => [...inv, row])} />
-      {extra.length > 0 && <p className="small warn">לא במחסן: {extra.map((m) => `${m.name} ×${m.quantity}`).join(', ')}. נשארים בסט.</p>}
+      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} canAdd title="הציוד במפרט" onAdded={onAdded} />
+      {extra.length > 0 && <p className="small warn">לא במחסן: {extra.map((m) => `${m.name} ×${m.quantity}`).join(', ')}. נשארים במפרט.</p>}
 
       <section className="panel" aria-label="שעות והערות">
         <h2>שעות קבועות <span className="muted small">(לא חובה)</span></h2>
@@ -69,12 +70,12 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
         <label>הערות לצוות<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="למשל: להביא כבלי XLR רזרביים" /></label>
       </section>
 
-      {preset && <button type="button" className="btn ghost" disabled={saving} onClick={remove} style={{ color: 'var(--red-text)' }}>מחק את הסט</button>}
+      {preset && <button type="button" className="btn ghost" disabled={saving} onClick={remove} style={{ color: 'var(--red-text)' }}>מחק את המפרט</button>}
       {err && <p className="warn" role="alert">{err}</p>}
       <div style={{ height: 80 }} />
       <div className="sticky-bottom glass">
         <button type="button" className="btn full accent" disabled={saving} onClick={save}>
-          {saving ? 'שומר…' : chosen.length ? `שמור סט · ${items.length} פריטים` : 'שמור סט'}
+          {saving ? 'שומר…' : chosen.length ? `שמור מפרט · ${items.length} פריטים` : 'שמור מפרט'}
         </button>
       </div>
     </div>
