@@ -1,0 +1,44 @@
+/* Events tab: built to stay scannable with a long list. One line of facts per event,
+   groups by how soon, one status per row, cancelled ones folded away at the bottom. */
+.ev-list{display:flex;flex-direction:column;gap:16px}
+.ev-tools{display:flex;flex-direction:column;gap:10px}
+.ev-search{position:relative;display:block}
+.ev-search svg{position:absolute;inset-inline-start:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.ev-search input{height:46px;border-radius:23px;padding-inline-start:42px;background:var(--surface);border-color:transparent}
+.ev-search input::placeholder{color:var(--muted)}
+.ev-search input::-webkit-search-cancel-button{filter:invert(1);opacity:.6}
+.ev-filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px}
+.ev-filters::-webkit-scrollbar{display:none}
+.ev-filters .chip{flex-shrink:0;height:40px;padding:0 14px;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.ev-filters .chip .n{font-size:12px;opacity:.7;font-weight:600}
+.ev-empty{padding:8px 4px}
+/* Off-screen groups skip layout and paint until scrolled near (long lists stay smooth). */
+.ev-group{display:flex;flex-direction:column;gap:8px;content-visibility:auto;contain-intrinsic-size:auto 320px}
+.ev-group h2,.ev-cancelled summary{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600;color:var(--text);padding:0 4px}
+.ev-group h2 bdi,.ev-cancelled summary bdi{font-size:13px;font-weight:500;color:var(--muted)}
+.ev-card{padding:2px 14px;border-radius:20px}
+.ev-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 0;color:var(--text);border-bottom:1px solid var(--line);transition:opacity .12s}
+.ev-row:last-child{border-bottom:0}
+.ev-row:active{opacity:.6}
+.ev-row.off{opacity:.55}
+.ev-row.off .ev-main b{text-decoration:line-through;text-decoration-color:rgba(255,255,255,0.35)}
+.ev-date{width:40px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.ev-date b{font-size:19px;font-weight:700}
+.ev-date span{font-size:12px;color:var(--muted)}
+.ev-main{flex-grow:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ev-main b{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-main span{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-st{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--muted)}
+.ev-st i{width:8px;height:8px;border-radius:4px;background:currentColor}
+.ev-st.red{color:var(--red-text)}
+.ev-st.amber{color:var(--amber)}
+.ev-st.mint{color:var(--mint)}
+.ev-cancelled{display:flex;flex-direction:column;gap:8px}
+.ev-cancelled summary{cursor:pointer;list-style:none;min-height:44px;align-items:center;color:var(--muted);font-weight:500}
+.ev-cancelled summary::-webkit-details-marker{display:none}
+.ev-cancelled summary::after{content:"";width:8px;height:8px;border-inline-end:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:4px;margin-top:-4px;transition:transform .2s}
+.ev-cancelled[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+.ev-seg{display:grid;grid-template-columns:1fr 1fr;background:var(--surface);border-radius:22px;padding:4px;gap:4px}
+.ev-seg a{height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:500;color:var(--muted)}
+.ev-seg a[aria-current="page"]{background:var(--surface-2);color:var(--text)}
+@media (prefers-reduced-motion:reduce){.ev-cancelled summary::after{transition:none}}

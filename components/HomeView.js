@@ -44,17 +44,42 @@ export default function HomeView({ me, events, money, now = new Date() }) {
   const firstName = me.profile.name.split(' ')[0];
   const dateLine = now.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Jerusalem' });
 
+  // With many events, one row per problem drowns the screen, so similar problems fold into one
+  // row that opens the events list already filtered.
   const alerts = [];
   if (me.canEdit) {
-    for (const e of events.slice(0, 20)) {
-      const crew = e.event_staff.filter((s) => s.status !== 'declined');
-      if (!crew.length) alerts.push({ dot: 'var(--red)', who: '!', text: `${e.title} עדיין בלי צוות`, sub: `${dayName(e.event_date)} ${shortDate(e.event_date)}`, href: `/events/${e.id}/edit`, cta: 'שבץ' });
-      for (const s of e.event_staff.filter((s) => s.status === 'declined')) alerts.push({ dot: 'var(--red)', who: initial(s.profiles?.name), text: `${s.profiles?.name} לא יכול להגיע`, sub: `${e.title} · ${shortDate(e.event_date)}`, href: `/events/${e.id}/edit`, cta: 'החלף' });
-      for (const s of e.event_staff.filter((s) => s.status === 'pending')) alerts.push({ dot: 'var(--amber)', who: initial(s.profiles?.name), text: `${s.profiles?.name} עוד לא אישר`, sub: `${e.title} · ${shortDate(e.event_date)}`, href: `/events/${e.id}`, cta: 'פתח' });
+    const noCrew = [], pending = [], declined = [];
+    for (const e of events) {
+      if (!e.event_staff.some((s) => s.status !== 'declined')) noCrew.push(e);
+      for (const s of e.event_staff) {
+        if (s.status === 'declined') declined.push({ s, e });
+        else if (s.status === 'pending') pending.push({ s, e });
+      }
+    }
+    // Most urgent first: no crew at all, then people who dropped out (each needs a replacement,
+    // so the nearest ones stay as their own rows), then unanswered invites.
+    if (noCrew.length === 1) {
+      const e = noCrew[0];
+      alerts.push({ dot: 'var(--red)', who: '!', text: `${e.title} עדיין בלי צוות`, sub: `${dayName(e.event_date)} ${shortDate(e.event_date)}`, href: `/events/${e.id}/edit`, cta: 'שבץ' });
+    } else if (noCrew.length > 1) {
+      alerts.push({ dot: 'var(--red)', who: noCrew.length, text: `${noCrew.length} אירועים בלי צוות`, sub: `הקרוב: ${noCrew[0].title} · ${shortDate(noCrew[0].event_date)}`, href: '/events?f=nocrew', cta: 'הצג' });
+    }
+    const declinedRows = declined.length > 3 ? declined.slice(0, 2) : declined;
+    for (const { s, e } of declinedRows) alerts.push({ dot: 'var(--red)', who: initial(s.profiles?.name), text: `${s.profiles?.name} לא יכול להגיע`, sub: `${e.title} · ${shortDate(e.event_date)}`, href: `/events/${e.id}/edit`, cta: 'החלף' });
+    if (declined.length > declinedRows.length) {
+      const more = declined.length - declinedRows.length;
+      alerts.push({ dot: 'var(--red)', who: `+${more}`, text: `עוד ${more} לא יכולים להגיע`, sub: 'צריך למצוא מחליפים', href: '/events?f=declined', cta: 'הצג' });
+    }
+    if (pending.length > 0 && pending.length <= 2) {
+      for (const { s, e } of pending) alerts.push({ dot: 'var(--amber)', who: initial(s.profiles?.name), text: `${s.profiles?.name} עוד לא אישר`, sub: `${e.title} · ${shortDate(e.event_date)}`, href: `/events/${e.id}`, cta: 'פתח' });
+    } else if (pending.length > 2) {
+      const names = [...new Set(pending.map(({ s }) => s.profiles?.name?.split(' ')[0]).filter(Boolean))];
+      alerts.push({ dot: 'var(--amber)', who: pending.length, text: `${pending.length} שיבוצים עוד לא אושרו`, sub: names.slice(0, 3).join(', ') + (names.length > 3 ? ` ועוד ${names.length - 3}` : ''), href: '/events?f=pending', cta: 'הצג' });
     }
   }
   const pendingMine = me.canEdit ? [] : mine.filter((e) => myStatus(e) === 'pending');
-  const rest = mine.filter((e) => e !== next).slice(0, 8);
+  const others = mine.filter((e) => e !== next);
+  const rest = others.slice(0, 6);
 
   return (
     <main className="page home">
@@ -123,7 +148,7 @@ export default function HomeView({ me, events, money, now = new Date() }) {
         {alerts.length > 0 && (
           <>
             <h3>דורש טיפול</h3>
-            {alerts.slice(0, 6).map((a, i) => (
+            {alerts.map((a, i) => (
               <div key={i} className="srow">
                 <span className="avatar" aria-hidden="true">{a.who}<span className="st" style={{ background: a.dot }} /></span>
                 <span className="t"><b>{a.text}</b><span>{a.sub}</span></span>
@@ -147,6 +172,12 @@ export default function HomeView({ me, events, money, now = new Date() }) {
             </Link>
           );
         })}
+        {others.length > rest.length && (
+          <Link href="/events" className="srow more-row">
+            <span className="t"><b>לכל האירועים</b><span>עוד {others.length - rest.length} בהמשך</span></span>
+            <span className="end" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6" /></svg></span>
+          </Link>
+        )}
       </section>
     </main>
   );
