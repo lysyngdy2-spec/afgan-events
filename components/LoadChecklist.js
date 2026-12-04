@@ -1,6 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
+import { CATS, SUBS, sectionOf } from '@/lib/gearCats';
+
+const ORDER = Object.fromEntries(CATS.flatMap((c) => c.subs).map((s, i) => [s.id, i]));
 
 // Event gear as a loading checklist: tap a line when it is in the vehicle.
 // Green = loaded, red = still in the warehouse. Shared with the whole crew.
@@ -34,8 +37,12 @@ export default function LoadChecklist({ eventId, items, canTick }) {
 
   const done = items.filter((x) => state[x.id]?.at).length;
   const all = done === items.length;
+  // Same grouping as the gear list: category · sub-category.
   const byCat = {};
-  for (const x of items) (byCat[x.category] ||= []).push(x);
+  for (const x of [...items].sort((a, b) => ORDER[sectionOf(a)] - ORDER[sectionOf(b)])) {
+    const sec = sectionOf(x);
+    (byCat[`${CATS.find((c) => c.id === SUBS[sec].cat).name} · ${SUBS[sec].name}`] ||= []).push(x);
+  }
 
   return (
     <section className="glass card load">

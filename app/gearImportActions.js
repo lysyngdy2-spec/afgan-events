@@ -33,7 +33,7 @@ export async function importGearList(lines) {
     if (same) { updates.set(same.id, quantity); continue; }
     const prev = inserts.get(key);
     if (prev) prev.quantity = Math.min(999, prev.quantity + quantity);
-    else inserts.set(key, { category: t.category, name, quantity, catalog_group: t.group, added_by: user.id });
+    else inserts.set(key, { category: t.category, name, quantity, catalog_group: t.group, section: t.sub, added_by: user.id });
   }
 
   const changed = [...updates].filter(([id, q]) => byId.get(id).quantity !== q);
