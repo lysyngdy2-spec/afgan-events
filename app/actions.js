@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getMe, requireAdmin } from '@/lib/session';
+import { isSection } from '@/lib/gearCats';
 
 const clean = (v) => (typeof v === 'string' ? v.trim() || null : v ?? null);
 
@@ -238,9 +239,10 @@ export async function addGear(g) {
   const tail = typeof g.photo_url === 'string' && g.photo_url.startsWith(base) ? g.photo_url.slice(base.length) : '';
   const photo_url = /^[0-9a-f-]{36}\.(webp|jpg)$/.test(tail) ? g.photo_url : null;
   const tone = /^#[0-9a-fA-F]{6}$/.test(g?.tone || '') ? g.tone : null;
+  const section = isSection(g?.section) ? g.section : null;
   const { data, error } = await supabase.from('equipment')
-    .insert({ category, name, quantity, photo_url, tone, catalog_group: g.group || null, added_by: user.id })
-    .select('id, category, name, quantity, photo_url, tone, catalog_group').single();
+    .insert({ category, name, quantity, photo_url, tone, section, catalog_group: g.group || null, added_by: user.id })
+    .select('id, category, name, quantity, photo_url, tone, section, catalog_group').single();
   if (error) return { error: error.code === '23505' ? 'הדגם הזה כבר במחסן' : error.message };
   for (const path of ['/inventory', '/events/new', '/presets/new']) revalidatePath(path);
   return { row: { ...data, group: data.catalog_group } };
