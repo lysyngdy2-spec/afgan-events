@@ -8,6 +8,7 @@ const MAX_FILES = 6;
 const MAX_BYTES = 4 * 1024 * 1024; // Vercel caps a request body at 4.5 MB
 const OK_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 
+const OFF = 'קריאת רשימות עוד לא הופעלה באפליקציה (חסר מפתח Gemini). בינתיים אפשר להוסיף פריטים אחד אחד.';
 const fail = (error, status = 400) => Response.json({ error }, { status });
 
 // POST multipart "file" (one or more): a gear list as PDF or photos. Returns lines to review.
@@ -15,7 +16,7 @@ export async function POST(req) {
   const { supabase, isAdmin } = await getMe();
   if (!isAdmin) return fail('רק מנהל יכול לייבא רשימה למחסן', 403);
   const oidc = req.headers.get('x-vercel-oidc-token');
-  if (!hasVision(oidc)) return fail('קריאת רשימות עוד לא הופעלה באפליקציה (חסר מפתח Gemini). בינתיים אפשר להוסיף פריטים אחד אחד.', 503);
+  if (!hasVision(oidc)) return fail(OFF, 503);
 
   let form;
   try { form = await req.formData(); } catch { return fail('הקובץ גדול מדי. נסו PDF קטן יותר או פחות תמונות.', 413); }
@@ -37,6 +38,8 @@ export async function POST(req) {
   } catch (e) {
     console.error('gear-import', e?.status, e?.message);
     if (e?.status === 429) return fail('יותר מדי ניסיונות בדקה האחרונה. חכו דקה ונסו שוב.', 429);
+    // No Gemini key and the gateway refused (no credit / not enabled): same as "not set up yet".
+    if (!process.env.GEMINI_API_KEY && [401, 402, 403].includes(e?.status)) return fail(OFF, 503);
     if (e?.status === 401 || e?.status === 403) return fail('המפתח לקריאת רשימות לא תקין או לא פעיל.', 502);
     return fail('לא הצלחתי לקרוא את הרשימה. נסו תמונה חדה יותר, או שוב בעוד רגע.', 502);
   }
