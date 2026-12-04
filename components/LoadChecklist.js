@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 
 // Event gear as a loading checklist: tap a line when it is in the vehicle.
@@ -7,6 +7,8 @@ import { supabaseBrowser } from '@/lib/supabase-browser';
 export default function LoadChecklist({ eventId, items, canTick }) {
   const [state, setState] = useState(() => Object.fromEntries(items.map((x) => [x.id, { at: x.loaded_at, by: x.loader }])));
   const [err, setErr] = useState('');
+  // Taps still saving: a poll that lands meanwhile must not undo them on screen.
+  const busy = useRef(0);
 
   // Pick up what the rest of the crew ticked: on return to the app and every 20 s while open.
   useEffect(() => {
@@ -14,7 +16,7 @@ export default function LoadChecklist({ eventId, items, canTick }) {
     const pull = async () => {
       if (document.visibilityState !== 'visible') return;
       const { data } = await sb.from('event_equipment').select('equipment_id, loaded_at, profiles(name)').eq('event_id', eventId);
-      if (data) setState(Object.fromEntries(data.map((r) => [r.equipment_id, { at: r.loaded_at, by: r.profiles?.name || null }])));
+      if (data && !busy.current) setState(Object.fromEntries(data.map((r) => [r.equipment_id, { at: r.loaded_at, by: r.profiles?.name || null }])));
     };
     const t = setInterval(pull, 20000);
     document.addEventListener('visibilitychange', pull);
@@ -28,7 +30,9 @@ export default function LoadChecklist({ eventId, items, canTick }) {
     setErr('');
     setState((s) => ({ ...s, [id]: on ? { at: new Date().toISOString(), by: 'אתה' } : { at: null, by: null } }));
     if (navigator.vibrate) navigator.vibrate(on ? 12 : 6);
+    busy.current += 1;
     const { error } = await supabaseBrowser().rpc('set_loaded', { eid: eventId, eqid: id, is_loaded: on });
+    busy.current -= 1;
     if (error) { setState((s) => ({ ...s, [id]: prev })); setErr('לא נשמר, בדוק חיבור ונסה שוב'); }
   };
 

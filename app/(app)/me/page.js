@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 async function savePhone(form) {
   'use server';
   const { supabase, user } = await getMe();
-  await supabase.from('profiles').update({ phone: String(form.get('phone') || '').trim() || null }).eq('id', user.id);
+  await supabase.from('profiles').update({ phone: String(form.get('phone') || '').trim().slice(0, 30) || null }).eq('id', user.id);
   revalidatePath('/me');
 }
 

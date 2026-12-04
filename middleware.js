@@ -15,7 +15,10 @@ export async function middleware(request) {
   });
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims?.sub;
-  const open = ['/login', '/auth', '/privacy'].some((p) => request.nextUrl.pathname.startsWith(p));
+  const path = request.nextUrl.pathname;
+  const open = ['/login', '/auth', '/privacy'].some((p) => path === p || path.startsWith(`${p}/`));
+  // API calls get a plain 401 (a redirect to the login page would come back as HTML to a fetch).
+  if (!user && path.startsWith('/api/')) return NextResponse.json({ error: 'צריך להתחבר מחדש' }, { status: 401 });
   if (!user && !open) return NextResponse.redirect(new URL('/login', request.url));
   return response;
 }
