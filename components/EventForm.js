@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveEvent, clashes, savePreset, deletePreset, deleteEvent, calendarPayload, setGoogleEventId } from '@/app/actions';
 import { cachedToken, goAuthorize, syncEvent } from '@/lib/gcal';
@@ -9,6 +9,8 @@ const VENDOR_TYPES = ['התקנת מסך לד', 'הקמת במה', 'טראסים
 
 export default function EventForm({ initial, members, inventory: initialInventory, presets: initialPresets = [], isAdmin, myEmail }) {
   const [inventory, setInventory] = useState(initialInventory);
+  // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
+  const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
   const router = useRouter();
   const [f, setF] = useState(() => ({
     id: initial?.id, title: initial?.title || '', event_date: initial?.event_date || '', setup_time: initial?.setup_time?.slice(0, 5) || '',
@@ -87,8 +89,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <label>שם האירוע<input required value={f.title} onChange={set('title')} placeholder="שם האירוע" style={{ fontSize: 17 }} /></label>
 
-      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd
-        onAdded={(row) => setInventory((inv) => [...inv, row])} />
+      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd onAdded={onAdded} />
       {short.length > 0 && <p className="small warn">חלק מהציוד תפוס באירוע אחר באותן שעות. אפשר להשלים מספק השכרה.</p>}
       {chosen.length > 0 && (
         <div className="row" style={{ gap: 8 }}>

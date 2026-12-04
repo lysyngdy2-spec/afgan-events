@@ -1,15 +1,20 @@
 import Link from 'next/link';
-import { getMe } from '@/lib/session';
+import { getMe, getClient } from '@/lib/session';
 import { hm, shortDate, dayName, today } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Events({ searchParams }) {
-  const me = await getMe();
   const past = (await searchParams).past === '1';
-  let q = me.supabase.from('events').select('id, title, event_date, setup_time, start_time, end_time, location, status, event_staff(user_id, status)');
-  q = past ? q.lt('event_date', today()).order('event_date', { ascending: false }) : q.gte('event_date', today()).order('event_date');
-  const { data: events } = await q.limit(200);
+  // One round: the list query runs alongside the role lookup (RLS decides which events come back).
+  // Bounded both ways (uses the events(event_date, start_time) index): upcoming = the next 200,
+  // cancelled ones included; past = the latest 100, newest first.
+  const supabase = await getClient();
+  let q = supabase.from('events').select('id, title, event_date, setup_time, start_time, end_time, location, status, event_staff(user_id, status)');
+  q = past
+    ? q.lt('event_date', today()).order('event_date', { ascending: false }).order('start_time', { ascending: false }).limit(100)
+    : q.gte('event_date', today()).order('event_date').order('start_time').limit(200);
+  const [me, { data: events }] = await Promise.all([getMe(), q]);
 
   const byMonth = {};
   for (const e of events || []) {

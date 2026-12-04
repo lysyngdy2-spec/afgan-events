@@ -19,10 +19,10 @@ export default async function EventPage({ params, searchParams }) {
   const [me, { data: e }, { data: vendors }, { data: finRow }] = await Promise.all([
     getMe(),
     supabase.from('events')
-      .select('*, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group, section))')
+      .select('id, title, status, cancelled_at, google_event_id, event_date, setup_time, start_time, end_time, location, notes, contact_name, contact_phone, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group, section))')
       .eq('id', id).maybeSingle(),
     supabase.rpc('event_vendor_info', { eid: id }),
-    supabase.from('event_finance').select('*').eq('event_id', id).maybeSingle(),
+    supabase.from('event_finance').select('price, payment_status, client_name, client_phone').eq('event_id', id).maybeSingle(),
   ]);
   if (!e) notFound();
   const fin = me.isAdmin ? finRow : null;
@@ -86,7 +86,7 @@ export default async function EventPage({ params, searchParams }) {
 
         {gear.length === 0
           ? <section className="glass card"><h2 style={{ fontSize: 16 }}>מפרט ציוד</h2><p className="muted small">לא הוגדר מפרט.</p></section>
-          : <LoadChecklist eventId={id} items={gear} canTick={me.canEdit || !!mine} />}
+          : <LoadChecklist eventId={id} eventDate={e.event_date} items={gear} canTick={me.canEdit || !!mine} />}
 
         {e.event_equipment.length > 0 && (
           <EventSetupFigure items={withGroups(e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity })))} />

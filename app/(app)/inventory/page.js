@@ -1,14 +1,14 @@
 import InventoryPicker from '@/components/InventoryPicker';
 import GearCameraButton from '@/components/GearCameraButton';
 import ImportGearList from '@/components/ImportGearList';
-import { requireAdmin } from '@/lib/session';
+import { requireAdmin, getClient } from '@/lib/session';
 import catalog from '@/lib/catalog.json';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Inventory() {
-  const me = await requireAdmin();
-  const { data: owned } = await me.supabase.from('equipment').select('category, name, quantity');
+  const supabase = await getClient();
+  const [, { data: owned }] = await Promise.all([requireAdmin(), supabase.from('equipment').select('category, name, quantity')]);
   return (
     <>
       <main className="page">

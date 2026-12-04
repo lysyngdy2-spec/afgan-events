@@ -1,52 +1,104 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
-import { supabaseBrowser } from '@/lib/supabase-browser';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CATS, SUBS, sectionOf } from '@/lib/gearCats';
 
 const ORDER = Object.fromEntries(CATS.flatMap((c) => c.subs).map((s, i) => [s.id, i]));
+const CAT_NAME = Object.fromEntries(CATS.map((c) => [c.id, c.name]));
+const POLL_MS = 20000;
+
+// The Supabase client is ~70 kB of script. The checklist only needs it after the first tap or
+// poll, so it loads in the background instead of holding up the event page.
+let sbPromise = null;
+const sb = () => (sbPromise ||= import('@/lib/supabase-browser').then((m) => m.supabaseBrowser()));
+
+// Israel's date today, as YYYY-MM-DD (same as event_date).
+const todayIL = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+
+const same = (a, b) => {
+  const ka = Object.keys(a), kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) if (a[k]?.at !== b[k]?.at || a[k]?.by !== b[k]?.by) return false;
+  return true;
+};
+
+// One line. Memoised, so a tap or a poll redraws only the lines that changed.
+const Row = memo(function Row({ id, name, quantity, at, by, canTick, onToggle }) {
+  const on = !!at;
+  return (
+    <button type="button" className={`load-row ${on ? 'on' : 'off'}`} onClick={() => onToggle(id)}
+      disabled={!canTick} aria-pressed={on} aria-label={`${name}, ${on ? 'ברכב' : 'עוד לא הועמס'}`}>
+      <span className="load-dot" aria-hidden>{on ? '✓' : ''}</span>
+      <span className="load-name">
+        <bdi>{name}</bdi>
+        <span className="small">{on ? `ברכב${by ? ` · ${by}` : ''}` : 'עוד לא הועמס'}</span>
+      </span>
+      <span className="qty">{quantity}</span>
+    </button>
+  );
+});
 
 // Event gear as a loading checklist: tap a line when it is in the vehicle.
 // Green = loaded, red = still in the warehouse. Shared with the whole crew.
-export default function LoadChecklist({ eventId, items, canTick }) {
+export default function LoadChecklist({ eventId, items, canTick, eventDate }) {
   const [state, setState] = useState(() => Object.fromEntries(items.map((x) => [x.id, { at: x.loaded_at, by: x.loader }])));
   const [err, setErr] = useState('');
   // Taps still saving: a poll that lands meanwhile must not undo them on screen.
   const busy = useRef(0);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Pick up what the rest of the crew ticked: on return to the app and every 20 s while open.
+  // Only while the screen is visible, and not at all for an event that is already over
+  // (nobody loads a truck for last week; the page still shows the final state).
+  const live = !eventDate || eventDate >= todayIL();
   useEffect(() => {
-    const sb = supabaseBrowser();
+    if (!live) return;
+    let t = null;
+    let alive = true;
     const pull = async () => {
-      if (document.visibilityState !== 'visible') return;
-      const { data } = await sb.from('event_equipment').select('equipment_id, loaded_at, profiles(name)').eq('event_id', eventId);
-      if (data && !busy.current) setState(Object.fromEntries(data.map((r) => [r.equipment_id, { at: r.loaded_at, by: r.profiles?.name || null }])));
+      const client = await sb();
+      const { data } = await client.from('event_equipment').select('equipment_id, loaded_at, profiles(name)').eq('event_id', eventId);
+      if (!alive || !data || busy.current) return;
+      const next = Object.fromEntries(data.map((r) => [r.equipment_id, { at: r.loaded_at, by: r.profiles?.name || null }]));
+      // Nothing changed: keep the same object, so nothing re-renders.
+      if (!same(next, stateRef.current)) setState(next);
     };
-    const t = setInterval(pull, 20000);
-    document.addEventListener('visibilitychange', pull);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', pull); };
-  }, [eventId]);
+    const start = () => { if (!t) t = setInterval(pull, POLL_MS); };
+    const stop = () => { clearInterval(t); t = null; };
+    const onVis = () => {
+      if (document.visibilityState === 'visible') { pull(); start(); } else stop();
+    };
+    if (document.visibilityState === 'visible') start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { alive = false; stop(); document.removeEventListener('visibilitychange', onVis); };
+  }, [eventId, live]);
 
-  const toggle = async (id) => {
+  const toggle = useCallback(async (id) => {
     if (!canTick) return;
-    const prev = state[id];
+    const prev = stateRef.current[id];
     const on = !prev?.at;
     setErr('');
     setState((s) => ({ ...s, [id]: on ? { at: new Date().toISOString(), by: 'אתה' } : { at: null, by: null } }));
     if (navigator.vibrate) navigator.vibrate(on ? 12 : 6);
     busy.current += 1;
-    const { error } = await supabaseBrowser().rpc('set_loaded', { eid: eventId, eqid: id, is_loaded: on });
+    let error = null;
+    try { ({ error } = await (await sb()).rpc('set_loaded', { eid: eventId, eqid: id, is_loaded: on })); } catch (x) { error = x; }
     busy.current -= 1;
     if (error) { setState((s) => ({ ...s, [id]: prev })); setErr('לא נשמר, בדוק חיבור ונסה שוב'); }
-  };
+  }, [canTick, eventId]);
 
-  const done = items.filter((x) => state[x.id]?.at).length;
+  // Same grouping as the gear list: category · sub-category. Depends only on the items.
+  const groups = useMemo(() => {
+    const byCat = {};
+    for (const x of [...items].sort((a, b) => ORDER[sectionOf(a)] - ORDER[sectionOf(b)])) {
+      const sec = sectionOf(x);
+      (byCat[`${CAT_NAME[SUBS[sec].cat]} · ${SUBS[sec].name}`] ||= []).push(x);
+    }
+    return Object.entries(byCat);
+  }, [items]);
+
+  const done = items.reduce((n, x) => n + (state[x.id]?.at ? 1 : 0), 0);
   const all = done === items.length;
-  // Same grouping as the gear list: category · sub-category.
-  const byCat = {};
-  for (const x of [...items].sort((a, b) => ORDER[sectionOf(a)] - ORDER[sectionOf(b)])) {
-    const sec = sectionOf(x);
-    (byCat[`${CATS.find((c) => c.id === SUBS[sec].cat).name} · ${SUBS[sec].name}`] ||= []).push(x);
-  }
 
   return (
     <section className="glass card load">
@@ -57,23 +109,12 @@ export default function LoadChecklist({ eventId, items, canTick }) {
       <div className="load-bar" aria-hidden><i style={{ width: `${(done / items.length) * 100}%` }} /></div>
       {canTick && !all && <p className="small muted">לוחצים על פריט כשהוא עולה לרכב. כל הצוות רואה.</p>}
       {err && <p className="warn small" role="alert">{err}</p>}
-      {Object.entries(byCat).map(([cat, list]) => (
-        <div key={cat}>
+      {groups.map(([cat, list]) => (
+        <div key={cat} className="load-group">
           <p className="small muted" style={{ fontWeight: 500, marginTop: 6 }}>{cat}</p>
           {list.map((x) => {
-            const s = state[x.id] || {};
-            const on = !!s.at;
-            return (
-              <button key={x.id} type="button" className={`load-row ${on ? 'on' : 'off'}`} onClick={() => toggle(x.id)}
-                disabled={!canTick} aria-pressed={on} aria-label={`${x.name}, ${on ? 'ברכב' : 'עוד לא הועמס'}`}>
-                <span className="load-dot" aria-hidden>{on ? '✓' : ''}</span>
-                <span className="load-name">
-                  <bdi>{x.name}</bdi>
-                  <span className="small">{on ? `ברכב${s.by ? ` · ${s.by}` : ''}` : 'עוד לא הועמס'}</span>
-                </span>
-                <span className="qty">{x.quantity}</span>
-              </button>
-            );
+            const s = state[x.id];
+            return <Row key={x.id} id={x.id} name={x.name} quantity={x.quantity} at={s?.at || null} by={s?.by || null} canTick={canTick} onToggle={toggle} />;
           })}
         </div>
       ))}

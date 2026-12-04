@@ -9,10 +9,10 @@ import { withGroups } from '@/lib/catalogGroups';
 export const dynamic = 'force-dynamic';
 
 export default async function NewEvent({ searchParams }) {
-  const me = await getMe();
-  if (!me.canEdit) redirect('/');
   const from = (await searchParams).from;
-  const data = await eventFormData(me, from, { duplicate: true });
+  // Role lookup and form queries in one round (RLS hides everything from non-editors anyway).
+  const [me, data] = await Promise.all([getMe(), eventFormData(from, { duplicate: true })]);
+  if (!me.canEdit) redirect('/');
   return (
     <main className="page">
       <div className="row">

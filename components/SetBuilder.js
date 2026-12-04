@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { buildScene, proj, pathOf } from './iso/scene';
 import { LAYERS, LAYER_OF_KIND, kindOf, sceneFrom } from '@/lib/setMap';
@@ -15,7 +15,7 @@ const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
 // The event's set: an isometric stage that fills up as you add gear.
 // Tap a glowing spot to add to that part of the stage; "פרק לשכבות" lifts the
 // set apart into sound, light, screens and power, like an exploded drawing.
-export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canAdd, onAdded, title = 'המפרט של האירוע', readOnly = false }) {
+function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canAdd, onAdded, title = 'המפרט של האירוע', readOnly = false }) {
   const [exploded, setExploded] = useState(false);
   const [zone, setZone] = useState(null);
   const [focus, setFocus] = useState(null); // kind to light up
@@ -68,7 +68,7 @@ export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canA
   const used = new Set(chosen.map((r) => r.cat));
   const catUnits = (id) => chosen.filter((r) => r.cat === id).reduce((t, r) => t + r.qty, 0);
   const subUnits = (id) => chosen.filter((r) => r.sub === id).reduce((t, r) => t + r.qty, 0);
-  const bump = (id, d) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(999, (q[id] || 0) + d)) }));
+  const bump = useCallback((id, d) => setQty((q) => ({ ...q, [id]: Math.max(0, Math.min(999, (q[id] || 0) + d)) })), [setQty]);
 
   const open = (z) => { setZone(z); setSub(null); setFocus(null); };
   const cat = zone ? CAT[zone] : null;
@@ -161,17 +161,7 @@ export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canA
                 <div key={s.id} className="sub-group">
                   {!sub && <p className="sub-head">{s.name}{s.hint && <span> · {s.hint}</span>}</p>}
                   {s.rows.length === 0 && <p className="muted small" style={{ padding: '14px 0' }}>עוד אין במחסן {s.name}{s.hint ? ` (${s.hint})` : ''}. מצלמים או מוסיפים ידנית פעם אחת, ומאז זה כאן.</p>}
-                  {s.rows.map((r) => (
-                    <div key={r.id} className="list-row">
-                      <span className="gear-name">
-                        <GearObject row={r} size={44} />
-                        <span><bdi>{r.name}</bdi><span className="small muted"> במחסן {r.quantity}{bookedBy[r.id] ? `, תפוס ${bookedBy[r.id]}` : ''}</span></span>
-                      </span>
-                      {r.qty ? (
-                        <span className="stepper"><button type="button" aria-label="הוסף" onClick={() => bump(r.id, 1)}>+</button><b style={{ minWidth: 20, textAlign: 'center' }}>{r.qty}</b><button type="button" aria-label="הפחת" onClick={() => bump(r.id, -1)}>−</button></span>
-                      ) : <button type="button" className="chip" onClick={() => bump(r.id, 1)}>הוסף</button>}
-                    </div>
-                  ))}
+                  {s.rows.map((r) => <DrawerRow key={r.id} r={r} qty={r.qty} booked={bookedBy[r.id] || 0} bump={bump} />)}
                 </div>
               ))}
               {!sub && inCat.length === 0 && <p className="muted small" style={{ padding: '14px 0' }}>עוד אין במחסן ציוד {cat.name}. מצלמים או מוסיפים ידנית פעם אחת, ומאז הוא כאן.</p>}
@@ -189,6 +179,26 @@ export default function SetBuilder({ inventory, qty, setQty, bookedBy = {}, canA
   );
 }
 
+// Re-renders and re-draws the gear model only when its own line changes,
+// so a tap on one stepper doesn't redraw 90+ rows of the warehouse list.
+const DrawerRow = memo(function DrawerRow({ r, qty, booked, bump }) {
+  return (
+    <div className="list-row">
+      <span className="gear-name">
+        <GearObject row={r} size={44} />
+        <span><bdi>{r.name}</bdi><span className="small muted"> במחסן {r.quantity}{booked ? `, תפוס ${booked}` : ''}</span></span>
+      </span>
+      {qty ? (
+        <span className="stepper"><button type="button" aria-label="הוסף" onClick={() => bump(r.id, 1)}>+</button><b style={{ minWidth: 20, textAlign: 'center' }}>{qty}</b><button type="button" aria-label="הפחת" onClick={() => bump(r.id, -1)}>−</button></span>
+      ) : <button type="button" className="chip" onClick={() => bump(r.id, 1)}>הוסף</button>}
+    </div>
+  );
+}, (a, b) => a.qty === b.qty && a.booked === b.booked && a.bump === b.bump && a.r.id === b.r.id && a.r.name === b.r.name
+  && a.r.quantity === b.r.quantity && a.r.photo_url === b.r.photo_url && a.r.tone === b.r.tone && a.r.category === b.r.category && a.r.catalog_group === b.r.catalog_group);
+
+// Typing in the form around the stage (name, times, notes) doesn't redraw the stage.
+export default memo(SetBuilder);
+
 // Moving-head beams sweeping the dance floor; drawn on refs, never by re-rendering.
 function Beams({ lights, floor }) {
   const beams = useRef([]), spots = useRef([]), root = useRef(null);
@@ -200,7 +210,11 @@ function Beams({ lights, floor }) {
     const t0 = performance.now();
     const cx = (floor.x0 + floor.x1) / 2, cy = (floor.y0 + floor.y1) / 2;
     const ax = (floor.x1 - floor.x0) / 2 - 3, ay = (floor.y1 - floor.y0) / 2 - 2;
+    let last = 0;
     const draw = (now) => {
+      // The beams sweep slowly; 30 frames a second looks the same and halves the work.
+      if (now - last < 32) { if (visible && !still) raf = requestAnimationFrame(draw); return; }
+      last = now;
       const t = (now - t0) / 1000;
       ls.forEach((L, i) => {
         const ph = i * 1.7;

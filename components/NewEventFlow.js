@@ -1,15 +1,34 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { go } from '@/lib/vt';
 import Link from 'next/link';
-import EventForm from './EventForm';
 import PresetCard from './PresetCard';
-import RiderImport from './RiderImport';
+
+// The first screen is just a list of saved specs. The form (with the isometric stage) and the
+// rider reader are loaded right after it shows, while the phone is idle, so the screen opens
+// faster and the next step is ready by the time it's tapped. Once loaded they render directly
+// (no lazy wrapper), so the step change inside a view transition never shows an empty frame.
+let steps = null;
+const loadSteps = () => (steps ||= Promise.all([import('./EventForm'), import('./RiderImport')])
+  .then(([f, r]) => ({ EventForm: f.default, RiderImport: r.default }))
+  .catch((x) => { steps = null; throw x; }));
+const Wait = () => <div className="sk" style={{ height: 360 }} aria-busy="true" aria-label="טוען" />;
 
 // Step 1: pick one of your own templates (or start blank). Step 2: the normal form, filled in.
 export default function NewEventFlow({ inventory, members, presets, isAdmin, myEmail }) {
   // undefined = still choosing (saved spec, client rider or blank), null = blank.
   const [picked, setPicked] = useState(undefined);
+  const [mods, setMods] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const get = () => loadSteps().then((m) => { if (alive) setMods(m); }).catch(() => {});
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 300));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const h = idle(get, { timeout: 1500 });
+    return () => { alive = false; cancel(h); };
+  }, []);
+  const EventForm = mods?.EventForm || Wait;
+  const RiderImport = mods?.RiderImport || Wait;
   const byModel = useMemo(() => new Map(inventory.map((i) => [`${i.category}|${i.name}`, i])), [inventory]);
 
   const initial = useMemo(() => {
@@ -29,6 +48,8 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
   const choose = (p) => go(() => { setPicked(p); window.scrollTo({ top: 0 }); });
   // Building from the client's rider: its own screen, then the form like any saved spec.
   const [rider, setRider] = useState(false);
+  // Tapped before the idle load finished: fetch now.
+  useEffect(() => { if (!mods && (picked !== undefined || rider)) loadSteps().then(setMods).catch(() => {}); }, [mods, picked, rider]);
   if (rider && picked === undefined) {
     return <RiderImport inventory={inventory} onBack={() => go(() => setRider(false))} onDone={(p) => { setRider(false); choose(p); }} />;
   }

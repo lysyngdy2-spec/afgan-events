@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/session';
+import { requireAdmin, getClient } from '@/lib/session';
 import { moneySummary, monthRange } from '@/lib/data';
 import { addExpense, setPayment } from '@/app/actions';
 import { shekel, shortDate, today } from '@/lib/format';
@@ -7,10 +7,12 @@ import { shekel, shortDate, today } from '@/lib/format';
 export const dynamic = 'force-dynamic';
 
 export default async function Money({ searchParams }) {
-  const me = await requireAdmin();
-  const month = (await searchParams).m || today().slice(0, 7);
+  const m0 = (await searchParams).m;
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(m0 || '') ? m0 : today().slice(0, 7);
   const [from, to] = monthRange(month + '-01');
-  const s = await moneySummary(me.supabase, from, to);
+  // Role check and the month's numbers in one round (RLS returns no money rows to non-admins).
+  const supabase = await getClient();
+  const [, s] = await Promise.all([requireAdmin(), moneySummary(supabase, from, to)]);
   const [y, m] = month.split('-').map(Number);
   const shift = (d) => { const dt = new Date(Date.UTC(y, m - 1 + d, 1)); return dt.toISOString().slice(0, 7); };
   const label = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });

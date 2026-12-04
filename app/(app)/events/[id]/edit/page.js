@@ -9,9 +9,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function EditEvent({ params }) {
   const { id } = await params;
-  const me = await getMe();
+  // Role lookup and form queries in one round (RLS hides everything from non-editors anyway).
+  const [me, data] = await Promise.all([getMe(), eventFormData(id)]);
   if (!me.canEdit) redirect(`/events/${id}`);
-  const data = await eventFormData(me, id);
   if (!data.initial) notFound();
   return (
     <main className="page">

@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePreset, deletePreset } from '@/app/actions';
 import PresetIcon, { PRESET_ICONS } from './PresetIcon';
@@ -11,6 +11,8 @@ const key = (x) => `${x.category}|${x.name}`;
 export default function PresetBuilder({ inventory: initialInventory, preset, then }) {
   const router = useRouter();
   const [inventory, setInventory] = useState(initialInventory);
+  // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
+  const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
   const [name, setName] = useState(preset?.name || '');
   const [icon, setIcon] = useState(preset?.icon || 'sound');
   const byKey = useMemo(() => new Map(initialInventory.map((i) => [key(i), i.id])), [initialInventory]);
@@ -55,8 +57,7 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
         ))}
       </div>
 
-      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} canAdd title="הציוד במפרט"
-        onAdded={(row) => setInventory((inv) => [...inv, row])} />
+      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} canAdd title="הציוד במפרט" onAdded={onAdded} />
       {extra.length > 0 && <p className="small warn">לא במחסן: {extra.map((m) => `${m.name} ×${m.quantity}`).join(', ')}. נשארים במפרט.</p>}
 
       <section className="panel" aria-label="שעות והערות">

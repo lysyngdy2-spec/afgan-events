@@ -1,15 +1,17 @@
-import { requireAdmin } from '@/lib/session';
+import { requireAdmin, getClient } from '@/lib/session';
 import { saveMember, setMemberActive } from '@/app/actions';
 import { shekel } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Team() {
-  const me = await requireAdmin();
-  const [{ data: members }, { data: rates }, { data: profiles }] = await Promise.all([
-    me.supabase.from('members').select('*').order('active', { ascending: false }).order('name'),
-    me.supabase.from('rates').select('*'),
-    me.supabase.from('profiles').select('email'),
+  // Role lookup and the three admin-only reads in one round (RLS returns nothing to non-admins).
+  const supabase = await getClient();
+  const [me, { data: members }, { data: rates }, { data: profiles }] = await Promise.all([
+    requireAdmin(),
+    supabase.from('members').select('email, name, role, can_edit_events, active').order('active', { ascending: false }).order('name'),
+    supabase.from('rates').select('email, rate_type, amount'),
+    supabase.from('profiles').select('email'),
   ]);
   const rateBy = Object.fromEntries((rates || []).map((r) => [r.email, r]));
   const joined = new Set((profiles || []).map((p) => p.email));

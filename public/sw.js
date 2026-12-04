@@ -8,6 +8,9 @@
 const STATIC = 'static-v1';
 const PAGES = 'pages-v1';
 const SLOW_MS = 350;
+// A saved page older than this is too old to flash up (the schedule has moved on): wait for the
+// server instead. It is still used when the phone is offline.
+const MAX_AGE_MS = 3 * 864e5;
 const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/money', '/team', '/inventory'];
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -49,6 +52,8 @@ async function page(event) {
   });
   const cached = await cache.match(req);
   if (!cached) return network;
+  const savedAt = Date.parse(cached.headers.get('date') || '');
+  if (savedAt && savedAt < Date.now() - MAX_AGE_MS) return network.catch(() => markStale(cached));
   let servedCache = false;
   const slow = new Promise((resolve) => setTimeout(() => { servedCache = true; resolve(markStale(cached)); }, SLOW_MS));
   event.waitUntil(network.then(async () => {

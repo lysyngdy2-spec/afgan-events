@@ -12,7 +12,13 @@ export default function InventoryPicker({ catalog, owned }) {
   const [saved, setSaved] = useState('');
   const [err, setErr] = useState('');
 
-  const ownedIn = (name) => owned.filter((o) => o.category === name);
+  // Grouped once, not re-filtered for every category tile on every render.
+  const ownedBy = useMemo(() => {
+    const m = new Map();
+    for (const o of owned) (m.get(o.category) || m.set(o.category, []).get(o.category)).push(o);
+    return m;
+  }, [owned]);
+  const ownedIn = (name) => ownedBy.get(name) || [];
   const cat = catalog.categories.find((c) => c.id === catId);
   const items = useMemo(() => {
     if (!cat) return [];

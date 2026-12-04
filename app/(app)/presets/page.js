@@ -1,14 +1,17 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import PresetCard from '@/components/PresetCard';
-import { getMe } from '@/lib/session';
+import { getMe, getClient } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Presets() {
-  const me = await getMe();
+  const supabase = await getClient();
+  const [me, { data: presets }] = await Promise.all([
+    getMe(),
+    supabase.from('spec_presets').select('id, name, icon, items, setup_time, start_time, end_time').order('name'),
+  ]);
   if (!me.canEdit) redirect('/');
-  const { data: presets } = await me.supabase.from('spec_presets').select('id, name, icon, items, setup_time, start_time, end_time').order('name');
   return (
     <main className="page">
       <div className="row"><h1 className="display" style={{ fontSize: 30 }}>מפרטים</h1></div>

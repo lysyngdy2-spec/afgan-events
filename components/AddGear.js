@@ -106,7 +106,7 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
     setBusy(true); setErr('');
     try {
       const sb = supabaseBrowser();
-      const { data: { user } } = await sb.auth.getUser();
+      const user = (await sb.auth.getSession()).data.session?.user;
       if (!user) throw new Error('צריך להתחבר מחדש');
       let photo_url = null;
       if (shot) {
