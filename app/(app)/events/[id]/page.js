@@ -47,8 +47,9 @@ export default async function EventPage({ params, searchParams }) {
             <span className="small" style={{ color: '#E8DCC4' }}>{dayName(e.event_date)} {shortDate(e.event_date)}</span>
           </div>
           <h1 style={{ fontSize: 24 }}>{e.title}{e.status === 'cancelled' ? ' (בוטל)' : ''}</h1>
+          {e.status === 'cancelled' && e.cancelled_at && <p className="small" style={{ color: 'var(--red-text)' }}>בוטל. יימחק אוטומטית ב־{shortDate(new Date(new Date(e.cancelled_at).getTime() + 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }))}</p>}
           <div className="grid3">
-            {[['הקמה', e.setup_time], ['התחלה', e.start_time], ['סיום', e.end_time]].map(([l, t]) => (
+            {[['הקמה', e.setup_time], ['התחלה', e.start_time], ['פירוק', e.end_time]].map(([l, t]) => (
               <div key={l} style={{ background: 'rgba(0,0,0,0.28)', borderRadius: 14, padding: '10px 12px' }}>
                 <div className="small" style={{ color: '#E8DCC4' }}>{l}</div>
                 <div style={{ fontSize: 19, fontWeight: 700 }}><bdi>{hm(t) || '—'}</bdi></div>
