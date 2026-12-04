@@ -36,16 +36,19 @@ export async function saveEvent(data) {
     id = ins.id;
   }
 
-  // Crew: keep answers of people who stay, add new as pending. Equipment: replace.
-  const [{ data: oldCrew }] = await Promise.all([
+  // Crew: keep answers of people who stay, add new as pending.
+  // Equipment: drop removed lines, upsert the rest so "loaded" ticks survive an edit.
+  const eq = (data.equipment || []).filter((x) => x.quantity > 0).map((x) => ({ event_id: id, equipment_id: x.id, quantity: x.quantity }));
+  const dropEq = supabase.from('event_equipment').delete().eq('event_id', id);
+  const [{ data: oldCrew }, dropped] = await Promise.all([
     supabase.from('event_staff').select('user_id').eq('event_id', id),
-    supabase.from('event_equipment').delete().eq('event_id', id),
+    eq.length ? dropEq.not('equipment_id', 'in', `(${eq.map((x) => x.equipment_id).join(',')})`) : dropEq,
   ]);
+  if (dropped.error) return { error: 'האירוע נשמר, אבל הציוד לא: ' + dropped.error.message, id };
   const keep = new Set(data.crew || []);
   const gone = (oldCrew || []).map((c) => c.user_id).filter((u) => !keep.has(u));
   const had = new Set((oldCrew || []).map((c) => c.user_id));
   const added = [...keep].filter((u) => !had.has(u)).map((u) => ({ event_id: id, user_id: u }));
-  const eq = (data.equipment || []).filter((x) => x.quantity > 0).map((x) => ({ event_id: id, equipment_id: x.id, quantity: x.quantity }));
   // Money and vendors don't depend on the crew/equipment writes, so all of it goes out together.
   const adminWork = isAdmin ? (async () => {
     const vs = (data.vendors || []).filter((v) => v.name).map((v) => ({
@@ -65,7 +68,7 @@ export async function saveEvent(data) {
   const results = await Promise.all([
     gone.length ? supabase.from('event_staff').delete().eq('event_id', id).in('user_id', gone) : {},
     added.length ? supabase.from('event_staff').insert(added) : {},
-    eq.length ? supabase.from('event_equipment').insert(eq) : {},
+    eq.length ? supabase.from('event_equipment').upsert(eq, { onConflict: 'event_id,equipment_id' }) : {},
     adminWork,
   ]);
   const failed = results.find((r) => r.error);
@@ -144,8 +147,8 @@ export async function savePreset(p) {
   const items = (p?.items || [])
     .filter((x) => x && x.name && x.category && Number(x.quantity) > 0)
     .map((x) => ({ category: String(x.category), name: String(x.name).slice(0, 120), quantity: Math.min(999, Math.round(Number(x.quantity))) }));
-  if (!name) return { error: 'צריך שם לסט' };
-  if (!items.length) return { error: 'הסט ריק. הוסף לפחות פריט ציוד אחד.' };
+  if (!name) return { error: 'צריך שם למפרט' };
+  if (!items.length) return { error: 'המפרט ריק. הוסף לפחות פריט ציוד אחד.' };
   const row = {
     name, items, icon: ICONS.includes(p.icon) ? p.icon : 'sound',
     setup_time: hhmm(p.setup_time), start_time: hhmm(p.start_time), end_time: hhmm(p.end_time),
@@ -154,7 +157,7 @@ export async function savePreset(p) {
   };
   const q = p.id ? supabase.from('spec_presets').update(row).eq('id', p.id) : supabase.from('spec_presets').insert(row);
   const { data, error } = await q.select('id, name, icon, items, setup_time, start_time, end_time, notes').single();
-  if (error) return { error: error.code === '23505' ? 'כבר יש סט בשם הזה' : error.message };
+  if (error) return { error: error.code === '23505' ? 'כבר יש מפרט בשם הזה' : error.message };
   // Nir picks gear he owns: anything new in the template joins the warehouse, so events built
   // from it get real items. Existing quantities are never lowered.
   if (isAdmin) {
