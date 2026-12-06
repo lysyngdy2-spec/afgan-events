@@ -1,5 +1,5 @@
 import { findMe } from '@/lib/session';
-import { hasVision, readGearList, sniffType, pdfPages } from '@/lib/gearImport';
+import { geminiKey, hasVision, readGearList, sniffType, pdfPages } from '@/lib/gearImport';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -90,7 +90,7 @@ export async function POST(req) {
     if (timeout) return fail('הקריאה לקחה יותר מדי זמן. נסו פחות עמודים, או שוב בעוד רגע.', 504);
     if (status === 429) return fail('יותר מדי ניסיונות בדקה האחרונה. חכו דקה ונסו שוב.', 429);
     // No Gemini key and the gateway refused (no credit / not enabled): same as "not set up yet".
-    if (!process.env.GEMINI_API_KEY && [401, 402, 403].includes(status)) return fail(OFF, 503);
+    if (!geminiKey() && [401, 402, 403].includes(status)) return fail(OFF, 503);
     if (status === 401 || status === 403) return fail('המפתח לקריאת רשימות לא תקין או לא פעיל.', 502);
     return fail('לא הצלחתי לקרוא את הרשימה. נסו תמונה חדה יותר, או שוב בעוד רגע.', 502);
   } finally {
