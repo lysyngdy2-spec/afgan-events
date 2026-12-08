@@ -5,6 +5,7 @@ import SignOutButton from '@/components/SignOutButton';
 import ReplayTour from '@/components/ReplayTour';
 import GearCameraButton from '@/components/GearCameraButton';
 import ImportGearList from '@/components/ImportGearList';
+import PushToggle from '@/components/PushToggle';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,7 @@ export default async function Me() {
       <main className="page">
         <h1 className="display" style={{ fontSize: 30 }}>{p.name}</h1>
         <p className="muted" dir="ltr" style={{ textAlign: 'end' }}>{p.email}</p>
+        <PushToggle />
         <GearCameraButton />
         {me.isAdmin && <ImportGearList />}
         <form action={savePhone} className="glass card">
