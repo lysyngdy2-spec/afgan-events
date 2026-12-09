@@ -1,9 +1,11 @@
 'use server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { getMe, requireAdmin } from '@/lib/session';
 import { GEAR_TYPES } from '@/lib/setMap';
 import { isSection } from '@/lib/gearCats';
+import { notifyAssigned, isPushEndpoint, sendAll, pushReady, firstName } from '@/lib/push';
 
 // Server actions are public POST endpoints: every one checks the role itself (RLS checks again),
 // and everything from the browser is validated here before it reaches the database.
@@ -104,9 +106,51 @@ export async function saveEvent(data) {
   const failed = results.find((r) => r.error);
   if (failed) return { error: 'האירוע נשמר, אבל חלק מהפרטים לא: ' + failed.error.message, id };
 
+  // Push to everyone just added (they start as 'pending'), except whoever is saving.
+  // after(): the save answers right away, the pushes go out once the response is sent.
+  const notify = added.map((a) => a.user_id).filter((u) => u !== user.id);
+  if (notify.length && row.status === 'confirmed') {
+    after(() => notifyAssigned(supabase, { id, title, event_date: row.event_date }, notify).catch((e) => console.error('push', e?.message)));
+  }
+
   revalidatePath('/');
   revalidatePath('/events');
   return { id };
+}
+
+// Push subscriptions: each phone saves and removes only its own (RLS push_own checks it too).
+const B64URL = /^[A-Za-z0-9_-]{16,200}={0,2}$/;
+export async function savePushSubscription(sub) {
+  const { supabase, user } = await getMe();
+  const endpoint = sub?.endpoint;
+  const p256dh = sub?.keys?.p256dh;
+  const auth = sub?.keys?.auth;
+  if (!isPushEndpoint(endpoint) || !B64URL.test(p256dh || '') || !B64URL.test(auth || '')) return { error: 'הטלפון החזיר מנוי לא תקין' };
+  const { error } = await supabase.from('push_subscriptions')
+    .upsert({ endpoint, user_id: user.id, p256dh, auth }, { onConflict: 'endpoint' });
+  return error ? { error: 'לא הצלחתי לשמור את המנוי' } : { ok: true };
+}
+
+export async function removePushSubscription(endpoint) {
+  const { supabase, user } = await getMe();
+  if (typeof endpoint !== 'string' || endpoint.length > 1000) return;
+  await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint).eq('user_id', user.id);
+}
+
+// "Send me a test": to this user's own phones only.
+export async function testPush() {
+  const { supabase, user, profile } = await getMe();
+  if (!pushReady()) return { error: 'ההתראות עוד לא הוגדרו בשרת' };
+  const { data: subs } = await supabase.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', user.id);
+  if (!subs?.length) return { error: 'הטלפון הזה עוד לא רשום להתראות' };
+  const { sent, gone } = await sendAll(subs, {
+    title: 'Afgan S&L',
+    body: `${firstName(profile.name)}, ככה תיראה התראה כשמשבצים אותך לאירוע.`,
+    url: '/me',
+    tag: 'test',
+  });
+  if (gone.length) await supabase.from('push_subscriptions').delete().in('endpoint', gone).eq('user_id', user.id);
+  return sent ? { ok: true } : { error: 'שירות ההתראות לא קיבל את ההודעה. נסה לכבות ולהדליק שוב.' };
 }
 
 export async function deleteEvent(id) {

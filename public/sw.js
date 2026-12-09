@@ -1,4 +1,4 @@
-// Afgan S&L service worker. Two jobs:
+// Afgan S&L service worker. Three jobs (the third, push notifications, is at the bottom):
 // 1. Code, fonts and icons come from the phone, not the network (they never change under the same URL).
 // 2. Opening the app never stares at a blank screen. Measured on the live app: after the phone
 //    sat idle for an hour, the first open spends 0.5-2.3 s renewing the sign-in and ~0.8 s on the
@@ -87,4 +87,37 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate' && PAGE_PATHS.includes(url.pathname) && !url.search) {
     event.respondWith(page(event));
   }
+});
+
+// 3. Push notifications (e.g. "<name>, <event> בתאריך <date> ממתין לאישורך."). The server sends
+//    { title, body, url, tag }; tapping opens that page in the app.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(d.title || 'Afgan S&L', {
+    body: d.body || '',
+    icon: '/icons/icon-192.png',
+    dir: 'rtl',
+    lang: 'he',
+    tag: d.tag || undefined,
+    data: { url: typeof d.url === 'string' ? d.url : '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  let url = new URL('/', self.location.origin);
+  try {
+    const u = new URL(event.notification.data?.url || '/', self.location.origin);
+    if (u.origin === self.location.origin) url = u;
+  } catch {}
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((w) => new URL(w.url).origin === self.location.origin);
+    if (win) {
+      try { await win.focus(); } catch {}
+      try { await win.navigate(url.href); return; } catch {}
+    }
+    await self.clients.openWindow(url.href);
+  })());
 });

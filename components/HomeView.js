@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import FreshLink from '@/components/FreshLink';
 import AnswerButtons from '@/components/AnswerButtons';
+import PushToggle from '@/components/PushToggle';
 import { hm, shekel, dayName, shortDate, dayCount, initial, wazeUrl } from '@/lib/format';
 
 const Plus = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
@@ -124,6 +125,8 @@ export default function HomeView({ me, events, money, now = new Date() }) {
             <AnswerButtons eventId={e.id} status="pending" />
           </div>
         ))}
+
+        <PushToggle banner />
       </section>
 
       <section className="sheet" aria-label="הלו״ז">
