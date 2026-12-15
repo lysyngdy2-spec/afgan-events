@@ -24,5 +24,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|icons|manifest.webmanifest|sw.js|favicon.ico|api/ics).*)'],
+  matcher: ['/((?!_next|icons|fonts|manifest.webmanifest|sw.js|favicon.ico|api/ics).*)'],
 };

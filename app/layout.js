@@ -1,9 +1,9 @@
 import './globals.css';
 import AppRuntime from '@/components/AppRuntime';
-import { Rubik } from 'next/font/google';
 
-// One family across the app: Rubik. Headings use its heavier weights instead of a second display face.
-const rubik = Rubik({ subsets: ['hebrew', 'latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-body' });
+// One family across the app: Rubik (variable 400-800). Headings use its heavier weights instead of a
+// second display face. Self-hosted from public/fonts (declared in globals.css): next/font/google
+// fetched it from Google at build time, and Vercel builds started failing on that fetch (Dec 2026).
 
 export const metadata = {
   title: 'Afgan S&L',
@@ -15,7 +15,11 @@ export const viewport = { themeColor: '#08090B', width: 'device-width', initialS
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="he" dir="rtl" className={rubik.variable}>
+    <html lang="he" dir="rtl">
+      <head>
+        <link rel="preload" href="/fonts/rubik-hebrew.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/rubik-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body>{children}<AppRuntime /></body>
     </html>
   );
