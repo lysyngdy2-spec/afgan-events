@@ -1,0 +1,69 @@
+/* Work hours. Two text sizes per row, one accent per screen, everything on the same 20px inner edge. */
+.hr-block{display:flex;flex-direction:column;gap:10px}
+.hr-sub{font-size:15px;font-weight:600;padding:0 4px}
+.hr-card{list-style:none;margin:0;padding:0 20px}
+.hr-card li{border-bottom:1px solid var(--line)}
+.hr-card li:last-child{border-bottom:0}
+.hr-none{padding:24px 20px;line-height:1.5}
+.hr-empty{padding:20px 0}
+.hr-back{align-self:flex-start;padding:10px 0;margin:-10px 0}
+
+.hr-bar{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;height:56px;padding:4px;border-radius:28px;background:var(--surface);border:1px solid var(--line)}
+.hr-bar h2{text-align:center;font-size:18px;font-weight:700}
+.hr-bar button{width:46px;height:46px;border-radius:23px;border:0;background:var(--surface-2);color:var(--text);display:grid;place-items:center;cursor:pointer;transition:transform .12s,opacity .15s}
+.hr-bar button:active:not(:disabled){transform:scale(.92)}
+.hr-bar button:disabled{opacity:.3;cursor:default}
+
+.hr-row{width:100%;display:flex;flex-direction:column;gap:8px;padding:18px 0;background:none;border:0;color:var(--text);font:inherit;text-align:start;cursor:pointer;transition:opacity .12s}
+.hr-row:active{opacity:.6}
+.hr-name{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.hr-name b{font-size:17px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.hr-name bdi{flex-shrink:0;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hr-line{display:flex;align-items:center;gap:12px;font-size:16px;font-variant-numeric:tabular-nums}
+.hr-line i{width:1px;height:14px;background:rgba(255,255,255,0.28)}
+.hr-add{align-self:flex-start;height:36px;padding:0 16px;border-radius:18px;background:var(--surface-2);color:var(--amber);font-size:15px;font-weight:500;display:inline-flex;align-items:center}
+.hr-total{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 20px;font-size:16px;font-weight:500}
+.hr-total b{font-size:30px;font-weight:800;line-height:1}
+
+.hr-dialog{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;background:none;color:inherit;flex-direction:column;justify-content:flex-end;align-items:center}
+.hr-dialog[open]{display:flex}
+.hr-dialog::backdrop{background:rgba(5,6,8,0.6);animation:fade .22s ease-out both}
+.hr-drawer{gap:18px;overflow:auto}
+.hr-title:focus{outline:none}
+.hr-title{font-size:20px;font-weight:700;line-height:1.3;margin-bottom:4px}
+.hr-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hr-times label{font-size:14px;gap:8px}
+.hr-times input{height:64px;border-radius:18px;background:var(--surface-2);font-size:22px;font-weight:700;text-align:center;direction:ltr;position:relative;padding:0 8px;-webkit-appearance:none;appearance:none;color-scheme:dark}
+.hr-times input::-webkit-date-and-time-value{text-align:center}
+.hr-times input::-webkit-datetime-edit{text-align:center;padding:0}
+/* The whole field opens the picker, not just the small clock. */
+.hr-times input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer}
+.hr-live{font-size:17px}
+
+.hr-person{display:flex;align-items:center;gap:14px;min-height:76px;padding:12px 0;color:var(--text);border-bottom:1px solid var(--line);transition:opacity .12s}
+.hr-person:last-of-type{border-bottom:0}
+.hr-person:active{opacity:.6}
+.hr-person svg{color:var(--muted);flex-shrink:0}
+.hr-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.hr-main b{font-size:17px;font-weight:600}
+.hr-main span{font-size:13px;color:var(--muted)}
+.hr-sum{font-size:15px;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hr-sum.none{color:var(--muted);font-weight:400}
+
+.hr-export{display:flex;flex-direction:column;gap:8px;text-align:center}
+.hr-export p:empty{display:none}
+.btn.cta-big.hr-cta{height:58px;font-size:18px;box-shadow:none}
+.hr-tablebox{padding:4px 16px}
+.hr-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.hr-table th,.hr-table td{text-align:start;vertical-align:middle;padding:16px 0;border-bottom:1px solid var(--line);font-size:15px;font-weight:400}
+.hr-table th + th,.hr-table td + th,.hr-table th + td,.hr-table td + td{padding-inline-start:12px}
+.hr-table thead th{font-size:13px;color:var(--muted);padding-top:14px;padding-bottom:12px;white-space:nowrap}
+.hr-table tbody th{width:100%;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+.hr-table td{white-space:nowrap}
+.hr-table td:last-child,.hr-table thead th:last-child{text-align:end}
+.hr-table tbody td:last-child{font-weight:600}
+.hr-table tbody .hr-miss{font-weight:400;color:var(--muted)}
+.hr-table tfoot th,.hr-table tfoot td{border-bottom:0;padding:18px 0;font-size:16px;font-weight:600}
+.hr-table tfoot td{font-size:24px;font-weight:800}
+@media (max-width:359px){.hr-table th,.hr-table td{font-size:14px}.hr-table th + th,.hr-table td + th,.hr-table th + td,.hr-table td + td{padding-inline-start:8px}}
+@media (max-width:359px){.hr-person{gap:10px}.hr-person > svg{display:none}}

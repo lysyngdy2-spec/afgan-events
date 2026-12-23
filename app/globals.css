@@ -189,14 +189,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .sc-clash .c.red{animation:rise .45s .18s both,red 3s 1s infinite}
 @keyframes red{0%,20%{border-color:rgba(255,255,255,0.14)}35%,100%{border-color:var(--red);background:rgba(255,107,94,0.16);color:var(--red-text)}}
 .sc-clash .note{width:100%;text-align:center;animation:rise .4s 1.4s both}
-/* scene: money */
-.sc-money{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:88%}
-.sc-money .m{padding:12px 10px;border-radius:16px;display:flex;flex-direction:column;gap:4px;animation:rise .5s both}
-.sc-money .m:nth-child(2){animation-delay:.15s}.sc-money .m:nth-child(3){animation-delay:.3s}
+/* scene: hours */
+.sc-hours{width:82%;padding:18px;border-radius:20px;display:flex;flex-direction:column;gap:10px;animation:rise .5s both}
+.sc-hours .ln{display:flex;align-items:center;gap:10px;font-size:15px;animation:rise .5s .35s both}
+.sc-hours .ln i{width:1px;height:13px;background:rgba(255,255,255,0.28)}
+.sc-hours .sum{display:flex;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--line);animation:rise .5s .7s both}
 @property --n{syntax:'<integer>';inherits:false;initial-value:0}
-.count{font-family:var(--font-body),sans-serif;font-weight:800;font-size:19px;counter-reset:n var(--n);animation:count 1.8s .4s cubic-bezier(.2,.8,.2,1) both}
-.count::after{content:'₪' counter(n)}
-.count.a{--to:42500}.count.b{--to:12800;color:var(--amber)}.count.c{--to:23900}
+.sc-hours .count{--to:46;font-weight:800;font-size:24px;color:var(--amber);counter-reset:n var(--n);animation:count 1.4s 1s cubic-bezier(.2,.8,.2,1) both}
+.sc-hours .count::after{content:counter(n)}
 @keyframes count{from{--n:0}to{--n:var(--to)}}
 /* scene: go */
 .sc-go{position:relative;width:120px;height:120px;display:flex;align-items:center;justify-content:center}
@@ -264,10 +264,6 @@ a.srow:active{opacity:.6}
 .srow .t span{font-size:14px;color:var(--ink-muted)}
 .srow .end{font-size:16px;font-weight:500;flex-shrink:0}
 .srow .cta{height:36px;padding:0 16px;border-radius:18px;background:var(--ink);color:#fff;font-size:14px;font-weight:500;display:inline-flex;align-items:center;flex-shrink:0}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
-.stats div{background:#F4F5F3;border-radius:18px;padding:12px}
-.stats p{font-size:13px;color:var(--ink-muted)}
-.stats b{display:block;font-size:19px;font-weight:700;margin-top:2px}
 .sheet a:not(.srow):not(.cta):not(.icon-btn){color:var(--ink);font-weight:500}
 .sheet .empty{color:var(--ink-muted);padding:18px 0}
 

@@ -5,6 +5,8 @@ import { after } from 'next/server';
 import { getMe, requireAdmin } from '@/lib/session';
 import { GEAR_TYPES } from '@/lib/setMap';
 import { isSection } from '@/lib/gearCats';
+import { today } from '@/lib/format';
+import { HM } from '@/lib/hours';
 import { notifyAssigned, isPushEndpoint, sendAll, pushReady, firstName } from '@/lib/push';
 
 // Server actions are public POST endpoints: every one checks the role itself (RLS checks again),
@@ -294,22 +296,33 @@ export async function saveInventory(category, items) {
   return error ? { error: error.code === '23503' ? 'אי אפשר להסיר ציוד שמשובץ לאירוע' : error.message } : { ok: true };
 }
 
-// Money
-export async function addExpense(form) {
-  const { supabase } = await requireAdmin();
-  const amount = money(form.get('amount'));
-  const description = String(form.get('description') || '').trim().slice(0, 300);
-  const spentOn = form.get('spent_on');
-  if (!amount || !description) return;
-  await supabase.from('expenses').insert({ amount, description, spent_on: isDate(spentOn) ? spentOn : undefined });
-  revalidatePath('/money');
+// Work hours: each person writes only their own, for an event they were on that has already come.
+// RLS (work_hours_*) checks the same crew rule again.
+export async function saveHours(eventId, start, end) {
+  const { supabase, user } = await getMe();
+  if (!isId(eventId)) return { error: 'האירוע לא נמצא' };
+  if (!HM.test(start) || !HM.test(end) || start === end) return { error: 'צריך שעת התחלה ושעת סיום שונות' };
+  const { data: e } = await supabase.from('events').select('event_date, status').eq('id', eventId).maybeSingle();
+  if (!e || e.status === 'cancelled' || e.event_date > today()) return { error: 'אפשר לרשום שעות רק לאירוע שכבר התקיים' };
+  const { error } = await supabase.from('work_hours')
+    .upsert({ event_id: eventId, user_id: user.id, work_start: start, work_end: end, updated_at: new Date().toISOString() });
+  if (error) return { error: error.code === '42501' ? 'אתה לא משובץ לאירוע הזה' : 'השעות לא נשמרו. נסה שוב.' };
+  hoursChanged();
+  return { ok: true };
 }
 
-export async function setPayment(eventId, payment_status) {
-  const { supabase } = await requireAdmin();
-  if (!isId(eventId) || !PAY_STATUS.includes(payment_status)) return;
-  await supabase.from('event_finance').upsert({ event_id: eventId, payment_status }, { onConflict: 'event_id' });
-  revalidatePath('/money');
+export async function deleteHours(eventId) {
+  const { supabase, user } = await getMe();
+  if (!isId(eventId)) return { error: 'האירוע לא נמצא' };
+  const { error } = await supabase.from('work_hours').delete().eq('event_id', eventId).eq('user_id', user.id);
+  if (error) return { error: 'הרישום לא נמחק. נסה שוב.' };
+  hoursChanged();
+  return { ok: true };
+}
+
+function hoursChanged() {
+  revalidatePath('/');
+  revalidatePath('/hours', 'layout');
 }
 
 // Gear from a photo: any member may add a new model to the warehouse.
