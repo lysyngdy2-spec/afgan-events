@@ -10,7 +10,7 @@ const SLIDES = [
   { id: 'cal', roles: 'all', title: () => 'הכל נכנס ליומן לבד', text: 'בפרופיל מחברים פעם אחת את היומן של הטלפון. מאז כל שיבוץ נכנס עם תזכורת שבוע לפני, יום לפני ו־3 שעות לפני.', Scene: Calendar },
   { id: 'build', roles: 'edit', title: () => 'בונים את הבמה', text: 'באירוע חדש בונים את הבמה: נוגעים בנקודה ומוסיפים ציוד, והציור מתעדכן. "פרק לשכבות" מראה סאונד, תאורה, מסכים וחשמל בנפרד. במה שאוהבים שומרים כמפרט לפעם הבאה.', Scene: Build },
   { id: 'clash', roles: 'edit', title: () => 'התנגשויות נצבעות באדום', text: 'עובד שכבר משובץ באותן שעות, או ציוד שתפוס באירוע אחר, מסומנים באדום עוד לפני השמירה.', Scene: Clash },
-  { id: 'money', roles: 'admin', title: () => 'הכסף רק אצלך', text: 'מחירים, תשלומים, שכר וספקים מופיעים רק לך. ב"ניהול" יש תמונת חודש: נכנס, פתוח לגבייה ורווח.', Scene: Money },
+  { id: 'hours', roles: 'all', title: () => 'רושמים שעות אחרי האירוע', text: 'אחרי כל אירוע רושמים משעה עד שעה, והאפליקציה מסכמת את החודש. בסוף כל חודש ניר מקבל דוח של כל העובדים.', Scene: Hours },
   { id: 'go', roles: 'all', title: () => 'זהו, אפשר להתחיל', text: 'את ההדרכה הזאת אפשר לראות שוב בכל רגע מהפרופיל.', Scene: Go },
 ];
 
@@ -141,12 +141,12 @@ function Clash() {
   );
 }
 
-function Money() {
+function Hours() {
   return (
-    <div className="sc-money">
-      {[['נכנס', 'a'], ['פתוח', 'b'], ['רווח', 'c']].map(([l, k]) => (
-        <div key={l} className="glass m"><span className="small muted">{l}</span><b className={`count ${k}`} /></div>
-      ))}
+    <div className="sc-hours glass">
+      <b>חתונה בגן אירועים</b>
+      <span className="ln"><bdi dir="ltr">7:00-15:00</bdi><i /><span>סה״כ: 8 שעות</span></span>
+      <span className="sum"><span className="small muted">סה״כ שעות החודש</span><b className="count" /></span>
     </div>
   );
 }

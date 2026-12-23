@@ -11,7 +11,7 @@ const SLOW_MS = 350;
 // A saved page older than this is too old to flash up (the schedule has moved on): wait for the
 // server instead. It is still used when the phone is offline.
 const MAX_AGE_MS = 3 * 864e5;
-const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/money', '/team', '/inventory'];
+const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/hours', '/hours/team', '/team', '/inventory'];
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
