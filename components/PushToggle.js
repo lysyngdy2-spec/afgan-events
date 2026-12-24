@@ -101,7 +101,7 @@ export default function PushToggle({ banner = false }) {
       }
       localStorage.removeItem(SYNCED);
       setState('off');
-    } finally { setBusy(false); }
+    } catch (x) { setMsg(x.message); } finally { setBusy(false); }
   }
 
   async function test() {
@@ -109,7 +109,7 @@ export default function PushToggle({ banner = false }) {
     try {
       const r = await testPush();
       setMsg(r?.error || 'נשלחה. אם היא לא הופיעה תוך כמה שניות, בדוק שההתראות של האפליקציה פתוחות בהגדרות הטלפון.');
-    } finally { setBusy(false); }
+    } catch (x) { setMsg(x.message); } finally { setBusy(false); }
   }
 
   if (banner) {

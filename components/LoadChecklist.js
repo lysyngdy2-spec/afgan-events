@@ -1,5 +1,6 @@
 'use client';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { withTimeout } from '@/lib/withTimeout';
 import { CATS, SUBS, sectionOf } from '@/lib/gearCats';
 
 const ORDER = Object.fromEntries(CATS.flatMap((c) => c.subs).map((s, i) => [s.id, i]));
@@ -9,7 +10,8 @@ const POLL_MS = 20000;
 // The Supabase client is ~70 kB of script. The checklist only needs it after the first tap or
 // poll, so it loads in the background instead of holding up the event page.
 let sbPromise = null;
-const sb = () => (sbPromise ||= import('@/lib/supabase-browser').then((m) => m.supabaseBrowser()));
+const sb = () => (sbPromise ||= import('@/lib/supabase-browser').then((m) => m.supabaseBrowser())
+  .catch((x) => { sbPromise = null; throw x; })); // a failed load must be tried again on the next tap
 
 // Israel's date today, as YYYY-MM-DD (same as event_date).
 const todayIL = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
@@ -56,8 +58,8 @@ export default function LoadChecklist({ eventId, items, canTick, eventDate }) {
     let t = null;
     let alive = true;
     const pull = async () => {
-      const client = await sb();
-      const { data } = await client.from('event_equipment').select('equipment_id, loaded_at, profiles(name)').eq('event_id', eventId);
+      const { data } = await withTimeout(sb().then((c) => c.from('event_equipment').select('equipment_id, loaded_at, profiles(name)').eq('event_id', eventId)), 12000)
+        .catch(() => ({}));
       if (!alive || !data || busy.current) return;
       const next = Object.fromEntries(data.map((r) => [r.equipment_id, { at: r.loaded_at, by: r.profiles?.name || null }]));
       // Nothing changed: keep the same object, so nothing re-renders.
@@ -82,7 +84,7 @@ export default function LoadChecklist({ eventId, items, canTick, eventDate }) {
     if (navigator.vibrate) navigator.vibrate(on ? 12 : 6);
     busy.current += 1;
     let error = null;
-    try { ({ error } = await (await sb()).rpc('set_loaded', { eid: eventId, eqid: id, is_loaded: on })); } catch (x) { error = x; }
+    try { ({ error } = await withTimeout(sb().then((c) => c.rpc('set_loaded', { eid: eventId, eqid: id, is_loaded: on })), 12000)); } catch (x) { error = x; }
     busy.current -= 1;
     if (error) { setState((s) => ({ ...s, [id]: prev })); setErr('לא נשמר, בדוק חיבור ונסה שוב'); }
   }, [canTick, eventId]);

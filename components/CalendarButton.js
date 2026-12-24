@@ -1,14 +1,15 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { calendarPayload, setGoogleEventId } from '@/app/actions';
 import { cachedToken, goAuthorize, syncEvent } from '@/lib/gcal';
+import { useBusy } from '@/lib/useBusy';
 
 export default function CalendarButton({ id, email }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, run] = useBusy();
   const [done, setDone] = useState(false);
-  const go = () => start(async () => {
+  const go = () => run(async () => {
     const token = cachedToken();
     if (!token) return goAuthorize(email, id);
     const ok = await syncEvent(token, id, { calendarPayload, setGoogleEventId });

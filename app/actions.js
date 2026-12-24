@@ -25,7 +25,8 @@ const PAY_STATUS = ['unpaid', 'deposit', 'paid'];
 export async function answerAssignment(eventId, status) {
   const { supabase, user } = await getMe();
   if (!isId(eventId) || !['confirmed', 'declined'].includes(status)) return;
-  await supabase.from('event_staff').update({ status }).eq('event_id', eventId).eq('user_id', user.id);
+  const { error } = await supabase.from('event_staff').update({ status }).eq('event_id', eventId).eq('user_id', user.id);
+  if (error) return { error: 'התשובה לא נשמרה. נסה שוב.' };
   revalidatePath('/');
   revalidatePath(`/events/${eventId}`);
 }
@@ -57,9 +58,14 @@ export async function saveEvent(data) {
     const { error } = await supabase.from('events').update(row).eq('id', id);
     if (error) return { error: error.message };
   } else {
-    const { data: ins, error } = await supabase.from('events').insert({ ...row, created_by: user.id }).select('id').single();
-    if (error) return { error: error.message };
-    id = ins.id;
+    // The form picks the id, so a save sent again after a lost answer lands on the same event.
+    const new_id = isId(data.new_id) ? data.new_id : crypto.randomUUID();
+    const { error } = await supabase.from('events').insert({ ...row, id: new_id, created_by: user.id });
+    if (error?.code === '23505') {
+      const again = await supabase.from('events').update(row).eq('id', new_id);
+      if (again.error) return { error: again.error.message };
+    } else if (error) return { error: error.message };
+    id = new_id;
   }
 
   // Crew: keep answers of people who stay, add new as pending.
@@ -328,7 +334,14 @@ export async function addGear(g) {
   const { data, error } = await supabase.from('equipment')
     .insert({ category, name, quantity, photo_url, tone, section, catalog_group: clean(g?.group, 80), added_by: user.id })
     .select('id, category, name, quantity, photo_url, tone, section, catalog_group').single();
-  if (error) return { error: error.code === '23505' ? 'הדגם הזה כבר במחסן' : error.message };
+  if (error?.code === '23505') {
+    // Sent again after a lost answer: the first try did save it, so hand back that row.
+    const { data: had } = await supabase.from('equipment')
+      .select('id, category, name, quantity, photo_url, tone, section, catalog_group')
+      .eq('category', category).eq('name', name).eq('added_by', user.id).eq('quantity', quantity).maybeSingle();
+    return had ? { row: { ...had, group: had.catalog_group } } : { error: 'הדגם הזה כבר במחסן' };
+  }
+  if (error) return { error: error.message };
   for (const path of ['/inventory', '/events/new', '/presets/new']) revalidatePath(path);
   return { row: { ...data, group: data.catalog_group } };
 }

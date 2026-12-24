@@ -1,18 +1,25 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
-import { go } from '@/lib/vt';
 import Link from 'next/link';
 import PresetCard from './PresetCard';
 
 // The first screen is just a list of saved specs. The form (with the isometric stage) and the
 // rider reader are loaded right after it shows, while the phone is idle, so the screen opens
 // faster and the next step is ready by the time it's tapped. Once loaded they render directly
-// (no lazy wrapper), so the step change inside a view transition never shows an empty frame.
+// (no lazy wrapper), so the step change never shows an empty frame.
+// Steps change with a plain state change and a CSS fade (.enter). They used to run inside a browser
+// view transition, which ignores every tap until it ends (0.3-0.6 s, longer on a busy phone).
 let steps = null;
 const loadSteps = () => (steps ||= Promise.all([import('./EventForm'), import('./RiderImport')])
   .then(([f, r]) => ({ EventForm: f.default, RiderImport: r.default }))
   .catch((x) => { steps = null; throw x; }));
 const Wait = () => <div className="sk" style={{ height: 360 }} aria-busy="true" aria-label="טוען" />;
+const Failed = () => (
+  <div className="glass card" role="alert">
+    <p>המסך לא נטען. בדוק חיבור ונסה שוב.</p>
+    <button type="button" className="btn" onClick={() => window.location.reload()}>טען מחדש</button>
+  </div>
+);
 
 // Step 1: pick one of your own templates (or start blank). Step 2: the normal form, filled in.
 export default function NewEventFlow({ inventory, members, presets, isAdmin, myEmail }) {
@@ -27,8 +34,10 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     const h = idle(get, { timeout: 1500 });
     return () => { alive = false; cancel(h); };
   }, []);
-  const EventForm = mods?.EventForm || Wait;
-  const RiderImport = mods?.RiderImport || Wait;
+  // The step's code couldn't be loaded (no connection, or a new version went up).
+  const [failed, setFailed] = useState(false);
+  const EventForm = mods?.EventForm || (failed ? Failed : Wait);
+  const RiderImport = mods?.RiderImport || (failed ? Failed : Wait);
   const byModel = useMemo(() => new Map(inventory.map((i) => [`${i.category}|${i.name}`, i])), [inventory]);
 
   const initial = useMemo(() => {
@@ -45,19 +54,19 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     };
   }, [picked, byModel]);
 
-  const choose = (p) => go(() => { setPicked(p); window.scrollTo({ top: 0 }); });
+  const choose = (p) => { setPicked(p); window.scrollTo({ top: 0 }); };
   // Building from the client's rider: its own screen, then the form like any saved spec.
   const [rider, setRider] = useState(false);
   // Tapped before the idle load finished: fetch now.
-  useEffect(() => { if (!mods && (picked !== undefined || rider)) loadSteps().then(setMods).catch(() => {}); }, [mods, picked, rider]);
+  useEffect(() => { if (!mods && (picked !== undefined || rider)) loadSteps().then(setMods).catch(() => setFailed(true)); }, [mods, picked, rider]);
   if (rider && picked === undefined) {
-    return <RiderImport inventory={inventory} onBack={() => go(() => setRider(false))} onDone={(p) => { setRider(false); choose(p); }} />;
+    return <RiderImport inventory={inventory} onBack={() => setRider(false)} onDone={(p) => { setRider(false); choose(p); }} />;
   }
 
   if (picked !== undefined) {
     return (
-      <div className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <button type="button" className="from-preset" onClick={() => go(() => setPicked(undefined))}>
+      <div key="form" className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <button type="button" className="from-preset" onClick={() => setPicked(undefined)}>
           <span><b>{picked ? `ממפרט: ${picked.name}` : 'אירוע ריק'}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : 'ממלאים הכל ידנית.'}</span></span>
           <span className="swap">החלף</span>
         </button>
@@ -70,8 +79,8 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
   }
 
   return (
-    <div className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <button type="button" className="rider-entry" onClick={() => go(() => { setRider(true); window.scrollTo({ top: 0 }); })}>
+    <div key="pick" className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <button type="button" className="rider-entry" onClick={() => { setRider(true); window.scrollTo({ top: 0 }); }}>
         <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
         <span><b>הוספה לפי מפרט לקוח</b><span className="small muted">PDF, צילום או טקסט. נבדק מול המחסן, עם חלופות למה שאין.</span></span>
       </button>

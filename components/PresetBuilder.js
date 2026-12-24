@@ -1,7 +1,8 @@
 'use client';
-import { useCallback, useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePreset, deletePreset } from '@/app/actions';
+import { useBusy, LEAVING } from '@/lib/useBusy';
 import PresetIcon, { PRESET_ICONS } from './PresetIcon';
 import SetBuilder from './SetBuilder';
 
@@ -22,25 +23,27 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   const [times, setTimes] = useState({ setup_time: preset?.setup_time?.slice(0, 5) || '', start_time: preset?.start_time?.slice(0, 5) || '', end_time: preset?.end_time?.slice(0, 5) || '' });
   const [notes, setNotes] = useState(preset?.notes || '');
   const [err, setErr] = useState('');
-  const [saving, start] = useTransition();
+  const [saving, run] = useBusy();
 
   const chosen = inventory.filter((i) => qty[i.id] > 0);
   const mine = chosen.map((i) => ({ category: i.category, name: i.name, quantity: qty[i.id] }));
   const have = new Set(mine.map(key));
   const items = [...mine, ...extra.filter((x) => !have.has(key(x)))];
-  const save = () => start(async () => {
+  const save = () => run(async () => {
     setErr('');
     const res = await savePreset({ id: preset?.id, name, icon, notes, ...times, items });
     if (res.error) return setErr(res.error);
     router.push(then || '/presets');
     router.refresh();
-  });
-  const remove = () => start(async () => {
+    return LEAVING;
+  }, setErr);
+  const remove = () => run(async () => {
     const res = await deletePreset(preset.id);
     if (res.error) return setErr(res.error);
     router.push('/presets');
     router.refresh();
-  });
+    return LEAVING;
+  }, setErr);
 
   return (
     <div className="builder">

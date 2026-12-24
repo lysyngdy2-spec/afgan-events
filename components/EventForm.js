@@ -1,8 +1,9 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveEvent, clashes, savePreset, deletePreset, deleteEvent, calendarPayload, setGoogleEventId } from '@/app/actions';
 import { cachedToken, goAuthorize, syncEvent } from '@/lib/gcal';
+import { useBusy, LEAVING } from '@/lib/useBusy';
 import SetBuilder from './SetBuilder';
 
 const VENDOR_TYPES = ['התקנת מסך לד', 'הקמת במה', 'טראסים ותלייה', 'השכרת ציוד הגברה', 'השכרת ציוד תאורה', 'גנרטור וחשמלאי', 'צלם / וידאו', 'DJ חיצוני', 'טכנאי נוסף', 'סבלים', 'הובלה / משאית', 'פירוטכניקה', 'אחר'];
@@ -28,14 +29,17 @@ export default function EventForm({ initial, members, inventory: initialInventor
   const keepPreset = async () => {
     const by = new Map(inventory.map((i) => [i.id, i]));
     const items = Object.entries(qty).filter(([id, n]) => n > 0 && by.has(id)).map(([id, quantity]) => ({ category: by.get(id).category, name: by.get(id).name, quantity }));
-    const res = await savePreset({ name: presetName, items, setup_time: f.setup_time, start_time: f.start_time, end_time: f.end_time, notes: f.notes });
+    setPresetMsg('');
+    const res = await savePreset({ name: presetName, items, setup_time: f.setup_time, start_time: f.start_time, end_time: f.end_time, notes: f.notes }).catch((x) => ({ error: x.message }));
     if (res.error) return setPresetMsg(res.error);
     setPresets((ps) => [...ps.filter((p) => p.id !== res.preset.id), res.preset].sort((a, b) => a.name.localeCompare(b.name, 'he')));
     setPresetName(''); setPresetMsg(`נשמר: ${res.preset.name}`);
   };
   const [clash, setClash] = useState({ staff: [], booked: [] });
   const [error, setError] = useState('');
-  const [saving, start] = useTransition();
+  const [saving, run] = useBusy();
+  // A new event gets its id here, so saving again after a lost answer updates it, not adds a second one.
+  const newId = useRef(null);
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
 
   useEffect(() => {
@@ -56,33 +60,36 @@ export default function EventForm({ initial, members, inventory: initialInventor
   // fresh, otherwise a quick trip to Google that lands back on the event.
   const afterSave = async (id, fallback) => {
     const token = cachedToken();
-    if (!token) return goAuthorize(myEmail, id);
+    if (!token) { goAuthorize(myEmail, id); return LEAVING; }
     const synced = await syncEvent(token, id, { calendarPayload, setGoogleEventId });
     router.push(fallback || `/events/${id}?cal=${synced ? 1 : 0}`);
     router.refresh();
+    return LEAVING;
   };
 
   const submit = (e) => {
     e.preventDefault();
     setError('');
-    start(async () => {
+    run(async () => {
+      if (!f.id) newId.current ||= crypto.randomUUID();
       const res = await saveEvent({
-        ...f, crew: [...crew],
+        ...f, new_id: newId.current, crew: [...crew],
         equipment: Object.entries(qty).map(([id, quantity]) => ({ id, quantity })),
         vendors,
       });
       if (res?.error && !res.id) return setError(res.error);
-      await afterSave(res.id);
-    });
+      return afterSave(res.id);
+    }, setError);
   };
 
   const cancelEvent = () => {
     if (!f.id) return;
-    start(async () => {
+    setError('');
+    run(async () => {
       const res = await deleteEvent(f.id);
       if (res?.error) return setError(res.error);
-      await afterSave(f.id, '/events');
-    });
+      return afterSave(f.id, '/events');
+    }, setError);
   };
 
   return (

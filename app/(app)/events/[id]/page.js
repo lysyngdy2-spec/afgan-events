@@ -16,7 +16,7 @@ export default async function EventPage({ params, searchParams }) {
   const cal = (await searchParams).cal;
   // All four lookups at once; RLS hides finance from non-admins, and we also only show it to admins.
   const supabase = await getClient();
-  const [me, { data: e }, { data: vendors }, { data: finRow }] = await Promise.all([
+  const [me, { data: e, error }, { data: vendors }, { data: finRow }] = await Promise.all([
     getMe(),
     supabase.from('events')
       .select('id, title, status, cancelled_at, google_event_id, event_date, setup_time, start_time, end_time, location, notes, contact_name, contact_phone, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group, section))')
@@ -24,6 +24,7 @@ export default async function EventPage({ params, searchParams }) {
     supabase.rpc('event_vendor_info', { eid: id }),
     supabase.from('event_finance').select('price, payment_status, client_name, client_phone').eq('event_id', id).maybeSingle(),
   ]);
+  if (error) throw error; // a failed lookup, not a missing event
   if (!e) notFound();
   const fin = me.isAdmin ? finRow : null;
   const mine = e.event_staff.find((s) => s.user_id === me.user.id);

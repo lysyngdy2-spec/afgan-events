@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import FreshLink from '@/components/FreshLink';
 import { getMe, getClient } from '@/lib/session';
 import EventsList from '@/components/EventsList';
 import { today } from '@/lib/format';
@@ -15,7 +16,8 @@ export default async function Events({ searchParams }) {
   q = past
     ? q.lt('event_date', today()).order('event_date', { ascending: false }).order('start_time', { ascending: false }).limit(100)
     : q.gte('event_date', today()).order('event_date').order('start_time').limit(200);
-  const [me, { data: events }] = await Promise.all([getMe(), q]);
+  const [me, { data: events, error }] = await Promise.all([getMe(), q]);
+  if (error) throw error; // not "no events"
 
   const f = (await searchParams).f;
   return (
@@ -25,7 +27,7 @@ export default async function Events({ searchParams }) {
         <Link href="/events" aria-current={past ? undefined : 'page'} replace>קרובים</Link>
         <Link href="/events?past=1" aria-current={past ? 'page' : undefined} replace>שעברו</Link>
       </nav>
-      {me.canEdit && !past && <Link href="/events/new" className="btn cta-big" data-cta="primary"><span className="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>אירוע חדש</Link>}
+      {me.canEdit && !past && <FreshLink href="/events/new" className="btn cta-big" data-cta="primary"><span className="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>אירוע חדש</FreshLink>}
       <EventsList events={events || []} past={past} today={today()} initialFilter={f} me={{ canEdit: me.canEdit, userId: me.user.id }} />
     </main>
   );

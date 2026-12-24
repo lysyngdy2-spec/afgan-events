@@ -11,6 +11,8 @@ const SLOW_MS = 350;
 // A saved page older than this is too old to flash up (the schedule has moved on): wait for the
 // server instead. It is still used when the phone is offline.
 const MAX_AGE_MS = 3 * 864e5;
+// A page load that hasn't started after this long shows the "try again" page instead of nothing.
+const GIVE_UP_MS = 15000;
 const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/money', '/team', '/inventory'];
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -40,6 +42,19 @@ async function staticFirst(req) {
   return res;
 }
 
+// An installed app has no reload button, so a failed page load must not leave a dead screen.
+const RETRY_PAGE = `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Afgan S&L</title>
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;box-sizing:border-box;background:#08090B;color:#F4F5F2;font:17px/1.5 system-ui,sans-serif;text-align:center}h1{font-size:24px;margin:0}p{margin:0;color:#9AA0AA}button{height:50px;border:0;border-radius:25px;padding:0 32px;background:#FEE844;color:#15171A;font:600 16px system-ui,sans-serif}a{color:#C3C7CC;padding:10px}</style></head>
+<body><h1>אין חיבור לשרת</h1><p>בדוק שיש קליטה ונסה שוב.</p><button onclick="location.reload()">נסה שוב</button><a href="/">למסך הבית</a><script>addEventListener('online',()=>location.reload())</script></body></html>`;
+const retryPage = () => new Response(RETRY_PAGE, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+// The page from the network, or the "try again" page if the connection is dead.
+function orRetryPage(network) {
+  let t;
+  const late = new Promise((resolve) => { t = setTimeout(() => resolve(retryPage()), GIVE_UP_MS); });
+  return Promise.race([network.catch(retryPage), late]).finally(() => clearTimeout(t));
+}
+
 async function page(event) {
   const req = event.request;
   const cache = await caches.open(PAGES);
@@ -51,7 +66,7 @@ async function page(event) {
     return res;
   });
   const cached = await cache.match(req);
-  if (!cached) return network;
+  if (!cached) return orRetryPage(network);
   const savedAt = Date.parse(cached.headers.get('date') || '');
   if (savedAt && savedAt < Date.now() - MAX_AGE_MS) return network.catch(() => markStale(cached));
   let servedCache = false;
@@ -86,6 +101,8 @@ self.addEventListener('fetch', (event) => {
   }
   if (req.mode === 'navigate' && PAGE_PATHS.includes(url.pathname) && !url.search) {
     event.respondWith(page(event));
+  } else if (req.mode === 'navigate' && !/^\/(api|auth)\//.test(url.pathname)) {
+    event.respondWith(orRetryPage(fetch(req)));
   }
 });
 

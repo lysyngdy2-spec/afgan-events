@@ -1,6 +1,7 @@
 'use client';
-import { useMemo, useState, useTransition } from 'react';
+import { useMemo, useState } from 'react';
 import { saveInventory } from '@/app/actions';
+import { useBusy } from '@/lib/useBusy';
 
 // One category at a time: tap "יש לי", set quantity, save.
 export default function InventoryPicker({ catalog, owned }) {
@@ -8,7 +9,7 @@ export default function InventoryPicker({ catalog, owned }) {
   const [q, setQ] = useState('');
   const [counts, setCounts] = useState({});
   const [custom, setCustom] = useState('');
-  const [saving, start] = useTransition();
+  const [saving, run] = useBusy();
   const [saved, setSaved] = useState('');
   const [err, setErr] = useState('');
 
@@ -32,12 +33,13 @@ export default function InventoryPicker({ catalog, owned }) {
     setCounts(Object.fromEntries(ownedIn(c.name).map((o) => [o.name, o.quantity])));
   };
   const bump = (name, d) => setCounts((s) => ({ ...s, [name]: Math.max(0, (s[name] || 0) + d) }));
-  const save = () => start(async () => {
+  const save = () => run(async () => {
+    setErr('');
     const touched = new Set([...Object.keys(counts), ...ownedIn(cat.name).map((o) => o.name)]);
     const res = await saveInventory(cat.name, [...touched].map((name) => ({ name, quantity: counts[name] || 0 })));
     if (res?.error) return setErr(res.error);
     setSaved(cat.name); setCatId(null);
-  });
+  }, setErr);
 
   if (!cat) return (
     <>
