@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { addGear } from '@/app/actions';
+import { withTimeout } from '@/lib/withTimeout';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { GEAR_TYPES } from '@/lib/setMap';
 import { CATS } from '@/lib/gearCats';
@@ -106,13 +107,13 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
     setBusy(true); setErr('');
     try {
       const sb = supabaseBrowser();
-      const user = (await sb.auth.getSession()).data.session?.user;
+      const user = (await withTimeout(sb.auth.getSession(), 10000)).data.session?.user;
       if (!user) throw new Error('צריך להתחבר מחדש');
       let photo_url = null;
       if (shot) {
         const ext = shot.blob.type === 'image/webp' ? 'webp' : 'jpg';
         const path = `${user.id}/${crypto.randomUUID()}.${ext}`;
-        const up = await sb.storage.from('equipment').upload(path, shot.blob, { contentType: shot.blob.type, cacheControl: '31536000' });
+        const up = await withTimeout(sb.storage.from('equipment').upload(path, shot.blob, { contentType: shot.blob.type, cacheControl: '31536000' }), 45000);
         if (up.error) throw new Error(up.error.message);
         photo_url = sb.storage.from('equipment').getPublicUrl(path).data.publicUrl;
       }

@@ -53,10 +53,10 @@ export default function Nav({ isAdmin }) {
 
   // The address changed (the move landed, or something else navigated): drop the pending move.
   useEffect(() => { setPending(null); }, [path]);
-  // A move that hasn't landed in 8 s isn't coming; show the real tab again.
+  // A move that hasn't landed by now isn't coming (requests give up before that); show the real tab.
   useEffect(() => {
     if (!pending) return;
-    const t = setTimeout(() => setPending(null), 8000);
+    const t = setTimeout(() => setPending(null), 16000);
     return () => clearTimeout(t);
   }, [pending]);
 
@@ -84,7 +84,7 @@ export default function Nav({ isAdmin }) {
 
   // Every tab's page is fetched ahead once the screen is fresh, so switching tabs doesn't wait on the server.
   useEffect(() => whenFresh(() => {
-    items.forEach(([href, k]) => { if (k !== key) router.prefetch(href, { kind: 'full' }); });
+    items.forEach(([href, k]) => { if (href !== path) router.prefetch(href, { kind: 'full' }); });
   }, 1200), [items.length, router]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const nearest = (clientX) => {
@@ -100,10 +100,14 @@ export default function Nav({ isAdmin }) {
 
   // The last tab asked for always wins: going back to the current tab while another move is on
   // its way is a real move too (it cancels that one), not a no-op.
+  // A lit tab isn't always the screen itself: an event page lights "events" and the warehouse lights
+  // "manage", and from there the tab goes to its own screen. Only when already on it does it scroll up.
   const go = (i) => {
     const moving = pending && pending.from === path && pending.i !== active;
+    const here = items[i][0] === path && !window.location.search;
+    if (here && !moving) return window.scrollTo({ top: 0, behavior: 'smooth' });
     setPending({ i, from: path });
-    if (i !== active || moving) router.push(items[i][0]);
+    router.push(items[i][0]);
   };
 
   const onDown = (e) => {
@@ -114,7 +118,7 @@ export default function Nav({ isAdmin }) {
     drag.current = { startX: e.clientX, x: e.clientX, moved: false, left: b.left, id: e.pointerId, under: i };
     setLift(true);
     setUnder(i);
-    if (items[i][1] !== key) router.prefetch(items[i][0], { kind: 'full' });
+    if (items[i][0] !== path) router.prefetch(items[i][0], { kind: 'full' });
   };
   const paintDrag = () => {
     frame.current = 0;
@@ -128,7 +132,7 @@ export default function Nav({ isAdmin }) {
     if (i !== d.under) {
       d.under = i;
       setUnder(i);
-      if (items[i][1] !== key) router.prefetch(items[i][0], { kind: 'full' });
+      if (items[i][0] !== path) router.prefetch(items[i][0], { kind: 'full' });
     }
   };
   const onMove = (e) => {
@@ -153,9 +157,11 @@ export default function Nav({ isAdmin }) {
     setLift(false);
     setDragging(false);
     setUnder(-1);
-    if (cancel) return; // the layout effect puts the lens back on the shown tab
+    // The phone took the finger away (a system gesture near the bottom edge): a press is dropped, but
+    // a slide that had already reached another tab still goes there.
+    if (cancel && !(d.moved && d.under !== shown)) return; // the layout effect puts the lens back
     handledAt.current = performance.now();
-    go(nearest(d.moved ? e.clientX : d.startX));
+    go(cancel ? d.under : nearest(d.moved ? e.clientX : d.startX));
   };
 
   // The link's own click: cancelled when the pointer handlers above already moved (tap or slide),

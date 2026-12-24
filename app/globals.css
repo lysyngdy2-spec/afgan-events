@@ -213,7 +213,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
   border:1px solid rgba(255,255,255,0.10);box-shadow:inset 0 1px 0 rgba(255,255,255,0.14),inset 0 -1px 0 rgba(0,0,0,0.25),0 10px 30px rgba(0,0,0,0.45);
   transition:transform .45s var(--spring);touch-action:none;user-select:none;-webkit-user-select:none}
 .nav.pressed{transform:translateX(-50%) scale(1.02)}
-.nav a{position:relative;z-index:2;flex:1 1 0;min-width:0;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C3C7CC;font-size:11px;font-weight:500;-webkit-touch-callout:none;transition:color .2s,transform .35s var(--spring)}
+.nav a{position:relative;z-index:2;flex:1 1 0;min-width:0;border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#C3C7CC;font-size:11px;font-weight:500;-webkit-touch-callout:none;-webkit-user-drag:none;transition:color .2s,transform .35s var(--spring)}
 .nav a svg{transition:transform .35s var(--spring)}
 .nav a.on{color:var(--text);font-weight:600}
 .nav a.on svg{fill:currentColor;fill-opacity:.18}
@@ -409,18 +409,11 @@ a.srow:active{opacity:.6}
 @keyframes foldobj{from{transform:translateY(16px) scale(.6);opacity:0}}
 .type-chips{display:flex;flex-wrap:wrap;gap:8px}
 
-/* ---- Moving between screens ---- */
-::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
-::view-transition-old(root){animation-name:vt-out}
-::view-transition-new(root){animation-name:vt-in}
-@keyframes vt-out{to{opacity:0;transform:translateY(-6px)}}
-@keyframes vt-in{from{opacity:0;transform:translateY(8px)}}
-.nav{view-transition-name:nav}
-::view-transition-group(nav),::view-transition-old(nav),::view-transition-new(nav){animation:none}
-/* The bar is never frozen into a picture mid-move: only its live copy shows during a screen change. */
-::view-transition-old(nav){display:none}
-/* Taps keep working while a screen change plays (the bar stays live under the animation). */
-::view-transition{pointer-events:none}
+/* ---- Moving between screens (lib/moving.js) ---- */
+html[data-moving] body::after{content:"";position:fixed;z-index:80;top:env(safe-area-inset-top);left:0;right:0;height:3px;background:var(--amber);transform-origin:right;pointer-events:none;animation:moving 9s cubic-bezier(.08,.75,.15,1) both}
+@keyframes moving{from{transform:scaleX(.08)}to{transform:scaleX(.94)}}
+a[data-going]{opacity:.55}
+@media (prefers-reduced-motion:reduce){html[data-moving] body::after{animation:none}}
 @media (prefers-reduced-motion:reduce){.set-stage .world,.set-stage .layer{transition:none}.set-stage .drop,.pin-dot::after,.fold-flat,.fold-obj{animation:none}.fold-flat{display:none}}
 .nav{transition:transform .38s cubic-bezier(.2,.85,.25,1),opacity .25s}
 .nav.away{transform:translate(-50%,140%);opacity:0;pointer-events:none}

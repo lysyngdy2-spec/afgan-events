@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
 export async function middleware(request) {
@@ -13,7 +14,9 @@ export async function middleware(request) {
       },
     },
   });
-  const { data } = await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+  // The sign-in service is down for a moment: let the page through; it checks again and offers a retry.
+  if (isAuthRetryableFetchError(error)) return response;
   const user = data?.claims?.sub;
   const path = request.nextUrl.pathname;
   const open = ['/login', '/auth', '/privacy'].some((p) => path === p || path.startsWith(`${p}/`));

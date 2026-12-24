@@ -103,7 +103,7 @@ export default function HomeView({ me, events, money, now = new Date() }) {
           )}
         </div>
 
-        {me.canEdit && <Link className="btn cta-big" href="/events/new" data-cta="primary"><span className="ico"><Plus /></span>אירוע חדש</Link>}
+        {me.canEdit && <FreshLink className="btn cta-big" href="/events/new" data-cta="primary"><span className="ico"><Plus /></span>אירוע חדש</FreshLink>}
         {next && !me.canEdit && next.location && <a className="btn cta-big light" href={wazeUrl(next.location)} target="_blank" rel="noreferrer">נווט בוויז ל{next.location}</a>}
 
         {next && (

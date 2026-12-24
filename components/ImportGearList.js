@@ -104,7 +104,7 @@ function Importer({ onClose, onDone }) {
   const save = async () => {
     if (!chosen.length) return setErr('לא נבחר אף פריט');
     setStage('saving'); setErr('');
-    const res = await importGearList(chosen.map((l) => ({ id: l.match?.id, name: l.name, type: l.type, quantity: finalQty(l) })));
+    const res = await importGearList(chosen.map((l) => ({ id: l.match?.id, name: l.name, type: l.type, quantity: finalQty(l) }))).catch((x) => ({ error: x.message }));
     if (res?.error) { setErr(res.error); setStage('review'); return; }
     setResult(res);
     setStage('done');

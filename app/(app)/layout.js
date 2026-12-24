@@ -3,8 +3,9 @@ import Nav from '@/components/Nav';
 import Onboarding from '@/components/OnboardingGate';
 import { getMe } from '@/lib/session';
 
-// The layout no longer waits for the database: the page skeleton (loading.js)
-// streams at once, and the tab bar fills in as soon as the role is known.
+// The layout doesn't wait for the database: the tab bar fills in as soon as the role is known.
+// While a screen is on its way, lib/moving.js shows it (there is no loading.js on purpose: a
+// skeleton would flash on every quick tab change).
 async function NavWithRole() {
   const me = await getMe();
   return (
