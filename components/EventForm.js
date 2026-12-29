@@ -5,10 +5,13 @@ import { saveEvent, clashes, savePreset, deletePreset, deleteEvent, calendarPayl
 import { cachedToken, goAuthorize, syncEvent } from '@/lib/gcal';
 import { useBusy, LEAVING } from '@/lib/useBusy';
 import SetBuilder from './SetBuilder';
+import EventSpec from './EventSpec';
 
 const VENDOR_TYPES = ['התקנת מסך לד', 'הקמת במה', 'טראסים ותלייה', 'השכרת ציוד הגברה', 'השכרת ציוד תאורה', 'גנרטור וחשמלאי', 'צלם / וידאו', 'DJ חיצוני', 'טכנאי נוסף', 'סבלים', 'הובלה / משאית', 'פירוטכניקה', 'אחר'];
 
-export default function EventForm({ initial, members, inventory: initialInventory, presets: initialPresets = [], isAdmin, myEmail }) {
+// start: how a new event begins: 'none' (details only), 'text', 'file' (with specFile) or 'gear'.
+// Without it (editing, copying) the form opens with whatever spec the event already has.
+export default function EventForm({ initial, members, inventory: initialInventory, presets: initialPresets = [], isAdmin, myEmail, start, specFile, specFirst }) {
   const [inventory, setInventory] = useState(initialInventory);
   // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
   const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
@@ -22,6 +25,12 @@ export default function EventForm({ initial, members, inventory: initialInventor
   }));
   const [crew, setCrew] = useState(() => new Set(initial?.crew || []));
   const [qty, setQty] = useState(() => Object.fromEntries((initial?.equipment || []).map((x) => [x.equipment_id, x.quantity])));
+  const [spec, setSpec] = useState(() => ({ body: initial?.spec?.body || '', file_path: initial?.spec?.file_path || null, file_name: initial?.spec?.file_name || null }));
+  const [specBusy, setSpecBusy] = useState(false);
+  const [gear, setGear] = useState(() => start === 'gear' || !!initial?.equipment?.length);
+  // The spec sits at the top when the event has one (or that's what the person came to add), and
+  // below the details when it doesn't. Decided once, so nothing jumps while typing.
+  const [specTop] = useState(() => (start ? start !== 'none' : specFirst || gear || !!initial?.spec));
   const [vendors, setVendors] = useState(() => initial?.vendors || []);
   const [presets, setPresets] = useState(initialPresets);
   const [presetName, setPresetName] = useState('');
@@ -75,7 +84,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
       const res = await saveEvent({
         ...f, new_id: newId.current, crew: [...crew],
         equipment: Object.entries(qty).map(([id, quantity]) => ({ id, quantity })),
-        vendors,
+        vendors, spec,
       });
       if (res?.error && !res.id) return setError(res.error);
       return afterSave(res.id);
@@ -92,11 +101,10 @@ export default function EventForm({ initial, members, inventory: initialInventor
     }, setError);
   };
 
-  return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <label>שם האירוע<input required value={f.title} onChange={set('title')} placeholder="שם האירוע" style={{ fontSize: 17 }} /></label>
-
-      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd onAdded={onAdded} />
+  const specPart = (
+    <>
+      <EventSpec spec={spec} setSpec={setSpec} file={specFile} textFirst={start === 'text'} gear={gear} onGear={() => setGear(true)} onBusy={setSpecBusy} />
+      {gear && <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd onAdded={onAdded} title="ציוד מהמחסן" />}
       {short.length > 0 && <p className="small warn">חלק מהציוד תפוס באירוע אחר באותן שעות. אפשר להשלים מספק השכרה.</p>}
       {chosen.length > 0 && (
         <div className="row" style={{ gap: 8 }}>
@@ -105,7 +113,15 @@ export default function EventForm({ initial, members, inventory: initialInventor
         </div>
       )}
       {presetMsg && <p className="small" style={{ color: 'var(--green)' }} role="status">{presetMsg}</p>}
+    </>
+  );
+  const everyone = members.length > 0 && members.every((m) => crew.has(m.id));
 
+  return (
+    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <label>שם האירוע<input required value={f.title} onChange={set('title')} placeholder="שם האירוע" style={{ fontSize: 17 }} /></label>
+
+      {specTop && specPart}
 
       <section className="glass card">
         <h2 style={{ fontSize: 16 }}>מתי ואיפה</h2>
@@ -125,6 +141,11 @@ export default function EventForm({ initial, members, inventory: initialInventor
       <section className="glass card">
         <h2 style={{ fontSize: 16 }}>צוות</h2>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {members.length > 1 && (
+            <button type="button" aria-pressed={everyone} className={`chip ${everyone ? 'on' : ''}`} onClick={() => setCrew(new Set(everyone ? [] : members.map((m) => m.id)))}>
+              כולם{everyone ? ' ✓' : ''}
+            </button>
+          )}
           {members.map((m) => (
             <button type="button" key={m.id} aria-pressed={crew.has(m.id)} onClick={() => toggle(m.id)}
               className={`chip ${crew.has(m.id) ? 'on' : clashBy[m.id] ? 'clash' : ''}`}>
@@ -136,6 +157,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
           <p key={id} className="small warn">{members.find((m) => m.id === id)?.name} כבר משובץ באותן שעות ל{clashBy[id]}</p>
         ))}
         {members.filter((m) => !crew.has(m.id) && clashBy[m.id]).length > 0 && <p className="small muted">באדום: תפוסים באותן שעות.</p>}
+        {!f.id && crew.size === 0 && <p className="small muted">האירוע נשלח רק למי שמסומן כאן.</p>}
       </section>
 
       {isAdmin && (
@@ -164,6 +186,8 @@ export default function EventForm({ initial, members, inventory: initialInventor
 
       <label>הערות לצוות<textarea value={f.notes} onChange={set('notes')} placeholder="כניסה מהחניה האחורית" /></label>
 
+      {!specTop && specPart}
+
       {isAdmin && (
         <section className="glass card">
           <div className="row"><h2 style={{ fontSize: 16 }}>כסף</h2><span className="small muted">רק אתה רואה</span></div>
@@ -182,7 +206,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
       {f.id && <button type="button" className="btn ghost" disabled={saving} onClick={cancelEvent} style={{ width: '100%', color: 'var(--red-text)' }}>בטל את האירוע</button>}
       <div style={{ height: 70 }} />
       <div className="sticky-bottom glass">
-        <button className="btn full" disabled={saving}>{saving ? 'שומר…' : f.id ? 'שמור שינויים' : 'שמור ושלח לצוות'}</button>
+        <button className="btn full" disabled={saving || specBusy}>{saving ? 'שומר…' : specBusy ? 'מעלה את הקובץ…' : f.id ? 'שמור שינויים' : crew.size ? 'שמור ושלח לצוות' : 'שמור אירוע'}</button>
       </div>
     </form>
   );
