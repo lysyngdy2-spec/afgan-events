@@ -1,11 +1,7 @@
 import { getMe } from '@/lib/session';
 import { revalidatePath } from 'next/cache';
-import CalendarLinks from '@/components/CalendarLinks';
-import SignOutButton from '@/components/SignOutButton';
-import ReplayTour from '@/components/ReplayTour';
-import GearCameraButton from '@/components/GearCameraButton';
-import ImportGearList from '@/components/ImportGearList';
-import PushToggle from '@/components/PushToggle';
+import MePiles from '@/components/MePiles';
+import '@/components/stack.css';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,29 +26,9 @@ export default async function Me() {
     me.supabase.rpc('my_calendar_token'),
   ]);
   return (
-    <>
-      <main className="page">
-        <h1 className="display" style={{ fontSize: 30 }}>{p.name}</h1>
-        <p className="muted" dir="ltr" style={{ textAlign: 'end' }}>{p.email}</p>
-        <PushToggle />
-        <GearCameraButton />
-        {me.isAdmin && <ImportGearList />}
-        <form action={savePhone} className="glass card">
-          <label>טלפון (כדי שהצוות יוכל להתקשר אליך)<input name="phone" type="tel" dir="ltr" defaultValue={p.phone || ''} /></label>
-          <button className="btn">שמור</button>
-        </form>
-        <section className="glass card">
-          <h2 style={{ fontSize: 18 }}>חיבור ליומן של הטלפון</h2>
-          <p className="small muted">עושים את זה פעם אחת. מאז כל אירוע שמשבצים אותך אליו נכנס ליומן לבד, עם תזכורת שבוע לפני, יום לפני ו־3 שעות לפני. שינוי או ביטול מתעדכנים לבד.</p>
-          <p className="small muted"><b style={{ color: 'var(--text)' }}>אייפון:</b> לוחצים על הכפתור הראשון ואז "הרשמה". <b style={{ color: 'var(--text)' }}>אנדרואיד:</b> לוחצים על השני, מאשרים בגוגל קלנדר. אם זה לא נפתח, מעתיקים את הקישור ומדביקים בגוגל קלנדר במחשב תחת "יומנים אחרים", "מכתובת אתר".</p>
-          {token ? <CalendarLinks token={token} /> : null}
-          <form action={rotateToken}>
-            <button className="btn ghost" style={{ width: '100%', fontSize: 13 }}>הקישור דלף? צור קישור חדש</button>
-          </form>
-        </section>
-        <ReplayTour />
-        <SignOutButton />
-      </main>
-    </>
+    <main className="page">
+      <div className="head"><h1>{p.name}</h1></div>
+      <MePiles email={p.email} phone={p.phone} token={token} savePhone={savePhone} rotateToken={rotateToken} camera={!me.isAdmin} />
+    </main>
   );
 }

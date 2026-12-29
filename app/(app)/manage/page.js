@@ -1,24 +1,31 @@
-import Link from 'next/link';
-import { requireAdmin } from '@/lib/session';
+import ManagePiles from '@/components/ManagePiles';
+import '@/components/stack.css';
+import { requireAdmin, getClient } from '@/lib/session';
+import { crewMonth } from '@/lib/hoursData';
+import { hoursNumber, hoursText } from '@/lib/hours';
+import { today } from '@/lib/format';
 
-const tiles = [
-  ['/presets', 'מפרטים', 'במות מוכנות: ציוד, שעות והערות'],
-  ['/inventory', 'ציוד', 'מה יש במחסן וכמה'],
-  ['/hours/team', 'שעות עבודה', 'שעות של כל עובד לפי חודש, וייצוא לקובץ'],
-  ['/team', 'צוות', 'עובדים, תעריפים והרשאות'],
-];
+export const dynamic = 'force-dynamic';
 
 export default async function Manage() {
-  await requireAdmin();
+  const supabase = await getClient();
+  const [me, by, people, gear, presets] = await Promise.all([
+    requireAdmin(),
+    crewMonth(supabase, today().slice(0, 7)),
+    supabase.from('profiles').select('id, name, members(role, active), event_staff(user_id)').order('name').limit(1, { referencedTable: 'event_staff' }),
+    supabase.from('equipment').select('id', { count: 'exact', head: true }),
+    supabase.from('spec_presets').select('id, name').order('name'),
+  ]);
+  if (people.error || presets.error) throw people.error || presets.error;
+  // Active workers, plus managers who are ever put on events. Someone who left stays while the month has hours of theirs.
+  const list = people.data.filter((p) => by[p.id]?.minutes || (p.members?.active && (p.members.role !== 'admin' || p.event_staff.length)));
   return (
     <main className="page">
-      <h1 className="display" style={{ fontSize: 30 }}>ניהול</h1>
-      {tiles.map(([href, title, sub]) => (
-        <Link key={href} href={href} className="glass card tap" style={{ padding: 20, color: 'var(--text)', gap: 4 }}>
-          <span style={{ fontSize: 19, fontWeight: 700 }}>{title}</span>
-          <span className="small muted">{sub}</span>
-        </Link>
-      ))}
+      <div className="head"><h1>ניהול</h1></div>
+      <ManagePiles gear={gear.count || 0} presets={presets.data}
+        month={new Date().toLocaleDateString('he-IL', { month: 'long', timeZone: 'Asia/Jerusalem' })}
+        total={hoursText(Object.values(by).reduce((t, h) => t + h.minutes, 0))}
+        people={list.map((p) => ({ id: p.id, name: p.name, me: p.id === me.user.id, missing: by[p.id]?.missing || 0, hours: hoursNumber(by[p.id]?.minutes || 0).toLocaleString('he-IL') }))} />
     </main>
   );
 }

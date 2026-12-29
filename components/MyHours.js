@@ -1,38 +1,42 @@
 'use client';
-import { useEffect, useRef, useState, useTransition } from 'react';
-import MonthBar from '@/components/MonthBar';
+import { useEffect, useRef, useState } from 'react';
+import Stack, { useOpen } from '@/components/Stack';
 import { saveHours, deleteHours } from '@/app/actions';
-import { clock, dayMonth, hoursNumber, hoursText, minutesBetween, sumMinutes } from '@/lib/hours';
+import { useBusy } from '@/lib/useBusy';
+import { clock, dayMonth, hoursNumber, hoursText, minutesBetween, monthLabel, sumMinutes } from '@/lib/hours';
+import { dayName } from '@/lib/format';
 import './hours.css';
 
+const total = (rows) => hoursNumber(sumMinutes(rows)).toLocaleString('he-IL');
+
+// The month's sum on top, then what still needs hours, then a pile per month.
 export default function MyHours({ rows, now }) {
-  const [month, setMonth] = useState(now);
   const [open, setOpen] = useState(null);
-  const list = rows.filter((r) => r.date.startsWith(month));
-  const first = rows[0]?.date.slice(0, 7);
+  const missing = rows.filter((r) => !r.start).reverse();
+  const months = [];
+  for (const r of rows.filter((x) => x.start).reverse()) {
+    const key = r.date.slice(0, 7);
+    if (months.at(-1)?.key === key) months.at(-1).list.push(r); else months.push({ key, list: [r] });
+  }
+  const state = useOpen('hours', missing.length ? 'missing' : months[0]?.key);
+  const row = (r) => (
+    <button key={r.id} type="button" className="r" onClick={() => setOpen(r)}>
+      <span className="r-day"><b>{Number(r.date.slice(8))}</b><span>{dayName(r.date).replace('יום ', '')}</span></span>
+      <span className="r-t"><b>{r.title}</b><span>{r.start ? <bdi dir="ltr">{clock(r.start)}-{clock(r.end)}</bdi> : dayMonth(r.date)}</span></span>
+      {r.start ? <bdi className="r-sum">{hoursNumber(minutesBetween(r.start, r.end))}</bdi> : <span className="r-tag y">רישום שעות</span>}
+    </button>
+  );
 
   return (
     <>
-      <MonthBar month={month} min={first && first < now ? first : now} max={now} onChange={setMonth} />
-      {list.length === 0 ? (
-        <p className="glass hr-none muted">אין אירועים שעבדת בהם בחודש הזה. אירוע מופיע כאן ביום שהוא מתקיים.</p>
-      ) : (
-        <>
-          <ul className="glass hr-card">
-            {list.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="hr-row" onClick={() => setOpen(r)}>
-                  <span className="hr-name"><b>{r.title}</b><bdi>{dayMonth(r.date)}</bdi></span>
-                  {r.start ? (
-                    <span className="hr-line"><bdi dir="ltr">{clock(r.start)}-{clock(r.end)}</bdi><i aria-hidden="true" /><span>סה״כ: {hoursText(minutesBetween(r.start, r.end))}</span></span>
-                  ) : <span className="hr-add">רישום שעות</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="glass-amber hr-total"><span>סה״כ שעות החודש</span><b><bdi>{hoursNumber(sumMinutes(list)).toLocaleString('he-IL')}</bdi></b></p>
-        </>
-      )}
+      <section className="next">
+        <div><p className="next-when"><bdi>{total(rows.filter((r) => r.date.startsWith(now)))}</bdi></p><p className="muted">שעות ב{monthLabel(now)}</p></div>
+      </section>
+      {rows.length === 0 && <p className="muted">עוד אין אירועים שעבדת בהם. אירוע מופיע כאן ביום שהוא מתקיים.</p>}
+      <div className="piles">
+        {missing.length > 0 && <Stack id="missing" state={state} title="חסרות שעות" count={missing.length} tone="yellow" sub={`${missing[0].title}, ${dayMonth(missing[0].date)}`}>{missing.map(row)}</Stack>}
+        {months.map((m) => <Stack key={m.key} id={m.key} state={state} title={monthLabel(m.key)} count={total(m.list)} sub={m.list.length === 1 ? 'אירוע אחד' : `${m.list.length} אירועים`}>{m.list.map(row)}</Stack>)}
+      </div>
       {open && <HoursDrawer key={open.id} row={open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -45,7 +49,7 @@ function HoursDrawer({ row, onClose }) {
   const [start, setStart] = useState(row.start || row.planStart);
   const [end, setEnd] = useState(row.end || row.planEnd);
   const [error, setError] = useState('');
-  const [pending, go] = useTransition();
+  const [pending, go] = useBusy();
   useEffect(() => {
     box.current.showModal();
     title.current.focus(); // not the first time field: on a phone that would open the time wheel at once
@@ -57,9 +61,9 @@ function HoursDrawer({ row, onClose }) {
   const ok = start && end && start !== end;
   const run = (action) => go(async () => {
     setError('');
-    const r = await action().catch(() => ({ error: 'אין חיבור כרגע. נסה שוב.' }));
+    const r = await action();
     if (r?.error) setError(r.error); else onClose();
-  });
+  }, () => setError('אין חיבור כרגע. נסה שוב.'));
 
   return (
     <dialog ref={box} className="hr-dialog" aria-labelledby="hr-title" onClose={onClose} onClick={(e) => { if (e.target === box.current) onClose(); }}>
