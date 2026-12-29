@@ -39,7 +39,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
     const by = new Map(inventory.map((i) => [i.id, i]));
     const items = Object.entries(qty).filter(([id, n]) => n > 0 && by.has(id)).map(([id, quantity]) => ({ category: by.get(id).category, name: by.get(id).name, quantity }));
     setPresetMsg('');
-    const res = await savePreset({ name: presetName, items, setup_time: f.setup_time, start_time: f.start_time, end_time: f.end_time, notes: f.notes }).catch((x) => ({ error: x.message }));
+    const res = await savePreset({ name: presetName, items, notes: f.notes }).catch((x) => ({ error: x.message }));
     if (res.error) return setPresetMsg(res.error);
     setPresets((ps) => [...ps.filter((p) => p.id !== res.preset.id), res.preset].sort((a, b) => a.name.localeCompare(b.name, 'he')));
     setPresetName(''); setPresetMsg(`נשמר: ${res.preset.name}`);

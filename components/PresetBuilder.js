@@ -7,7 +7,7 @@ import GearPicker from './GearPicker';
 
 const key = (x) => `${x.category}|${x.name}`;
 
-// A saved spec: a name, the same gear list as an event, and (folded) its usual hours and notes.
+// A saved spec: a name, the same gear list as an event, and (folded) its notes. Hours belong to the event.
 export default function PresetBuilder({ inventory: initialInventory, preset, then }) {
   const router = useRouter();
   const [inventory, setInventory] = useState(initialInventory);
@@ -19,7 +19,6 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   // Gear from older specs that is not in the warehouse: kept as is, until it is added here.
   const stocked = useMemo(() => new Set(inventory.map(key)), [inventory]);
   const extra = (preset?.items || []).filter((x) => !stocked.has(key(x)));
-  const [times, setTimes] = useState({ setup_time: preset?.setup_time?.slice(0, 5) || '', start_time: preset?.start_time?.slice(0, 5) || '', end_time: preset?.end_time?.slice(0, 5) || '' });
   const [notes, setNotes] = useState(preset?.notes || '');
   const [err, setErr] = useState('');
   const [sure, setSure] = useState(false); // the first tap on delete only asks
@@ -30,7 +29,7 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   const items = [...mine, ...extra];
   const save = () => run(async () => {
     setErr('');
-    const res = await savePreset({ id: preset?.id, name, notes, ...times, items });
+    const res = await savePreset({ id: preset?.id, name, notes, items });
     if (res.error) return setErr(res.error);
     router.push(then || '/presets');
     router.refresh();
@@ -47,22 +46,11 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
     }, setErr);
   };
 
-  const more = useMemo(() => {
-    const time = (k, label) => <label key={k}>{label}<input type="time" value={times[k]} onChange={(e) => setTimes((t) => ({ ...t, [k]: e.target.value }))} /></label>;
-    const said = [['setup_time', 'הקמה'], ['start_time', 'התחלה'], ['end_time', 'פירוק']].filter(([k]) => times[k]);
-    return {
-      id: 'more', title: 'שעות והערות',
-      summary: said.length || notes.trim()
-        ? <>{said.map(([k, l], i) => <span key={k}>{i ? ', ' : ''}{l} <bdi>{times[k]}</bdi></span>)}{notes.trim() ? `${said.length ? ', ' : ''}יש הערות` : ''}</>
-        : 'לא חובה',
-      body: (
-        <>
-          <div className="grid3">{time('setup_time', 'הקמה')}{time('start_time', 'התחלה')}{time('end_time', 'פירוק')}</div>
-          <label>הערות לצוות<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="למשל: להביא כבלי XLR רזרביים" /></label>
-        </>
-      ),
-    };
-  }, [times, notes]);
+  const more = useMemo(() => ({
+    id: 'more', title: 'הערות',
+    summary: notes.trim() ? <span className="gp-note">{notes.trim()}</span> : 'לא חובה',
+    body: <textarea aria-label="הערות לצוות" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="למשל: להביא כבלי XLR רזרביים" />,
+  }), [notes]);
 
   return (
     <div className="builder">

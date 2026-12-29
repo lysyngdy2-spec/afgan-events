@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
 import { CATS, sectionOf, whatIs, WHAT_ORDER } from '@/lib/gearCats';
 import { useFold } from '@/lib/useFold';
+import StageView from './StageView';
 import './gear-picker.css';
 
 const AddGear = dynamic(() => import('./AddGear'), { ssr: false });
@@ -14,10 +15,11 @@ const missing = (n) => (n === 1 ? 'חסר 1' : `חסרים ${n}`);
 
 // Gear from the warehouse: open sound, light or video, open a type, tap plus.
 // A closed row says what was picked inside it, so closed = summary and open = picking.
-// extra = { id, title, summary, body }: one more fold under the three (hours and notes of a saved spec).
+// The stage on top shows it all at a glance, and a tap on a part of it opens that part's list.
+// extra = { id, title, summary, body }: one more fold under the three (notes of a saved spec).
 function GearPicker({ inventory, qty, setQty, bookedBy = {}, onAdded, extra }) {
   const root = useRef(null);
-  const [open, toggle] = useFold(root);
+  const [open, toggle, go] = useFold(root);
   const [adding, setAdding] = useState(null); // the type a new item goes into
 
   // Sorted once per warehouse, not per tap, so rows never move under the finger.
@@ -73,6 +75,11 @@ function GearPicker({ inventory, qty, setQty, bookedBy = {}, onAdded, extra }) {
 
   return (
     <div className="gp" ref={root} onPointerUp={stop} onPointerCancel={stop} onPointerLeave={stop}>
+      <section className="gp-stage">
+        <h2>הבמה</h2>
+        <p>נוגעים בחלק של הבמה, והרשימה שלו נפתחת.</p>
+        <StageView rows={inventory.filter((r) => qty[r.id] > 0).map((r) => ({ ...r, qty: qty[r.id] }))} onPick={go} />
+      </section>
       {CATS.map((c) => {
         const rows = c.subs.flatMap((s) => bySub[s.id] || []);
         return (

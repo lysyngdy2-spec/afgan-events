@@ -62,7 +62,6 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     }
     return {
       equipment, missing, crew: [], finance: null, notes: picked.notes || '',
-      setup_time: picked.setup_time || '', start_time: picked.start_time || '', end_time: picked.end_time || '',
     };
   }, [picked, byModel]);
 
@@ -79,7 +78,7 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     return (
       <div key="form" className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <button type="button" className="from-preset" onClick={() => setPicked(undefined)}>
-          <span><b>{picked ? `ממפרט: ${picked.name}` : STARTS[start][0]}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : STARTS[start][1]}</span></span>
+          <span><b>{picked ? `ממפרט: ${picked.name}` : STARTS[start][0]}</b><span className="small muted">{picked ? 'הציוד וההערות כבר מולאו. אפשר לשנות הכל.' : STARTS[start][1]}</span></span>
           <span className="swap">החלף</span>
         </button>
         {initial?.missing?.length > 0 && (

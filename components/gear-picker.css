@@ -2,6 +2,10 @@
    A closed row sums up what was picked inside. Words only. */
 .gp{display:flex;flex-direction:column;gap:12px}
 .gp h2,.gp h3{font-weight:inherit;font-size:inherit}
+/* The stage above the lists. */
+.gp-stage{background:var(--surface);border-radius:24px;padding:18px 12px 12px}
+.gp-stage h2{font-size:24px;font-weight:800;line-height:1.15;padding:0 8px}
+.gp-stage p{color:var(--muted);font-size:15px;line-height:1.45;padding:2px 8px 12px}
 .gp-cat{background:var(--surface);border-radius:24px}
 .gp-head{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 14px;gap:2px 14px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:start;cursor:pointer;user-select:none;-webkit-user-select:none}
 .gp-head:active{opacity:.7}
@@ -12,6 +16,7 @@
 .gp-head[aria-expanded=true] .gp-v{transform:translateY(3px) rotate(225deg)}
 .gp-head[aria-expanded=true] .gp-s{display:none}
 .gp-s .one,.gp-s .miss{white-space:nowrap}
+.gp-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .gp-s .miss,.gp-item.over .gp-m{color:var(--red-text)}
 .gp-cat>h2>.gp-head{min-height:84px;padding:18px 20px}
 .gp-cat>h2 .gp-t{font-size:24px;font-weight:800;line-height:1.15}
@@ -46,9 +51,7 @@
 .gp-more{width:100%;min-height:56px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:16px;text-align:start;cursor:pointer}
 .gp-empty{color:var(--muted);font-size:15px;padding:12px 0;border-top:1px solid var(--line)}
 .gp-fields{padding:0 20px 20px;display:grid;gap:14px}
-.gp-fields input,.gp-fields textarea{background:var(--surface-2);border:0;padding:0 8px}
-.gp-fields textarea{padding:12px}
-.gp-fields input::-webkit-calendar-picker-indicator{display:none}
+.gp-fields textarea{background:var(--surface-2);border:0;padding:12px}
 @media (prefers-reduced-motion:reduce){.gp-v,.gp-pm{transition:none}}
 
 /* A saved spec, as one plain row. */

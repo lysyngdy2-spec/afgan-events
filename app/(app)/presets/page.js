@@ -9,7 +9,7 @@ export default async function Presets() {
   const supabase = await getClient();
   const [me, { data: presets, error }, { data: rows, error: rowsError }] = await Promise.all([
     getMe(),
-    supabase.from('spec_presets').select('id, name, items, start_time').order('name'),
+    supabase.from('spec_presets').select('id, name, items').order('name'),
     supabase.from('equipment').select('category, name, section, catalog_group'),
   ]);
   if (!me.canEdit) redirect('/');

@@ -1,0 +1,26 @@
+/* The stage from the front (components/StageView.js). Picked gear is solid, missing gear is dashed. */
+.sv{position:relative;direction:ltr}
+.sv svg{display:block;width:100%;height:auto}
+.sv .rig{fill:none;stroke:#565C62;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.sv .deck{fill:var(--surface-2)}
+.sv .edge{stroke:#6E757C;stroke-width:2}
+.sv .gear{fill:#DDE0E2}
+.sv .dot{fill:#2A2E31;stroke:#2A2E31;stroke-width:2.5;stroke-linecap:round}
+.sv .screen{fill:#8FA3B0}
+.sv .ghost{fill:none;stroke:#6E757C;stroke-width:1.5;stroke-dasharray:4 4}
+.sv .beam{fill:var(--amber);opacity:.13}
+.sv .mic path{stroke:#DDE0E2;stroke-width:2;stroke-linecap:round;fill:none}
+.sv .mic rect{fill:#DDE0E2}
+.sv .mic.off path{stroke:#6E757C;stroke-width:1.5;stroke-dasharray:4 4}
+.sv .mic.off rect{fill:none;stroke:#6E757C;stroke-width:1.5}
+.sv-hit{position:absolute;padding:0;border:0;border-radius:14px;background:none;cursor:pointer}
+button.sv-hit:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.sv-tag{position:absolute;transform:translate(-50%,-50%);direction:rtl;display:flex;align-items:center;gap:6px;height:28px;padding:0 11px;border-radius:14px;background:#111316;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap;pointer-events:none;transition:transform .1s}
+.sv-part.on .sv-tag{color:var(--text)}
+.sv-tag b{color:var(--amber);font-weight:700;font-variant-numeric:tabular-nums}
+/* A small plus: this can be added. */
+.sv-tag i{position:relative;width:10px;height:10px}
+.sv-tag i::before,.sv-tag i::after{content:"";position:absolute;top:4px;left:0;width:10px;height:2px;border-radius:1px;background:var(--amber)}
+.sv-tag i::after{transform:rotate(90deg)}
+.sv-hit:active~.sv-tag{transform:translate(-50%,-50%) scale(.94)}
+.sv-rest{color:var(--muted);font-size:15px;line-height:1.45;padding-top:10px}
