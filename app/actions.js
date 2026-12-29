@@ -3,9 +3,9 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { getMe, requireAdmin } from '@/lib/session';
+import { noSpecTable, SPEC_BUCKET, SPEC_PATH } from '@/lib/eventSpec';
 import { GEAR_TYPES } from '@/lib/setMap';
 import { isSection } from '@/lib/gearCats';
-import { noSpecTable, SPEC_BUCKET, SPEC_PATH } from '@/lib/eventSpec';
 import { notifyAssigned, isPushEndpoint, sendAll, pushReady, firstName } from '@/lib/push';
 
 // Server actions are public POST endpoints: every one checks the role itself (RLS checks again),
