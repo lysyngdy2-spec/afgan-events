@@ -37,6 +37,14 @@ async function swReady() {
   return limit(navigator.serviceWorker.ready, 10000);
 }
 
+// Browsers that don't tell which key they used count as the same.
+function sameKey(sub, key) {
+  const used = sub.options?.applicationServerKey;
+  if (!used) return true;
+  const a = new Uint8Array(used);
+  return a.length === key.length && a.every((v, i) => v === key[i]);
+}
+
 // Subscribes this phone and saves it on the server. Permission must already be granted.
 async function connect() {
   const reg = await swReady();
@@ -44,6 +52,8 @@ async function connect() {
   const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(KEY) };
   const fresh = () => limit(reg.pushManager.subscribe(opts), 15000);
   let sub = await reg.pushManager.getSubscription();
+  // Made with another server key: nothing we send would arrive, so replace it.
+  if (sub && !sameKey(sub, opts.applicationServerKey)) { await sub.unsubscribe().catch(() => {}); sub = null; }
   if (!sub) {
     // The first try after an install can fail for a moment: once more before giving up.
     try { sub = await fresh(); } catch (x) { if (x.name === 'NotAllowedError' || x.name === 'Timeout') throw x; sub = await fresh(); }
@@ -117,13 +127,15 @@ export default function PushToggle({ banner = false }) {
       const sub = await limit(navigator.serviceWorker.ready, 10000)
         .then((reg) => reg.pushManager.getSubscription()).catch(() => null);
       if (!alive) return;
+      // Turned off by hand stays off, even if the phone kept its subscription.
+      if (localStorage.getItem(OFF) === '1') { setState('off'); return; }
       if (sub) setState('on');
-      if (localStorage.getItem(OFF) === '1') { if (!sub) setState('off'); return; }
       // Allowed, but this phone isn't connected (the last try broke off, or an iPhone dropped it):
       // connect without asking again. A connected phone is only re-saved once a day.
       const last = Number(localStorage.getItem(SYNCED) || 0);
+      if (running.current) return;
       if (!sub) turnOn();
-      else if (Date.now() - last > 864e5) connect().catch(() => {});
+      else if (Date.now() - last > 864e5) running.current = connect().catch(() => {}).finally(() => { running.current = null; });
     };
     const recheck = () => { if (alive && document.visibilityState === 'visible') check().catch(() => {}); };
     check().catch(() => alive && setState('unsupported'));
@@ -161,6 +173,7 @@ export default function PushToggle({ banner = false }) {
   async function disable() {
     setBusy(true); setMsg('');
     try {
+      await running.current; // the daily re-save would put this phone back on the server
       const reg = await swReady();
       const sub = await reg?.pushManager.getSubscription();
       if (sub) {
