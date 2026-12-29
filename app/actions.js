@@ -31,7 +31,48 @@ export async function answerAssignment(eventId, status) {
   const { error } = await supabase.from('event_staff').update({ status }).eq('event_id', eventId).eq('user_id', user.id);
   if (error) return { error: 'התשובה לא נשמרה. נסה שוב.' };
   revalidatePath('/');
+  revalidatePath('/events');
   revalidatePath(`/events/${eventId}`);
+}
+
+// Who can still be put on an event, with the event that already takes them at those hours (if any).
+export async function freeCrew(eventId) {
+  const { supabase, canEdit } = await getMe();
+  if (!canEdit || !isId(eventId)) return { error: 'אין הרשאה' };
+  const [{ data: e, error }, { data: people, error: e2 }] = await Promise.all([
+    supabase.from('events').select('event_date, setup_time, start_time, end_time, event_staff(user_id)').eq('id', eventId).maybeSingle(),
+    supabase.from('profiles').select('id, name, members!inner(active)').eq('members.active', true).order('name'),
+  ]);
+  if (error || e2 || !e) return { error: 'רשימת הצוות לא נטענה. נסה שוב.' };
+  const { data: taken, error: e3 } = await supabase.rpc('staff_clashes', { p_date: e.event_date, p_setup: e.setup_time, p_start: e.start_time, p_end: e.end_time, p_exclude: eventId });
+  if (e3) return { error: 'רשימת הצוות לא נטענה. נסה שוב.' };
+  const on = new Set(e.event_staff.map((s) => s.user_id));
+  const busy = Object.fromEntries((taken || []).map((c) => [c.user_id, c.event_title]));
+  return { people: people.filter((p) => !on.has(p.id)).map((p) => ({ id: p.id, name: p.name, busy: busy[p.id] || null })) };
+}
+
+// Puts people on an event without opening the whole form. swap = someone who said no and leaves the list.
+export async function assignCrew(eventId, userIds, swap = null) {
+  const { supabase, user, canEdit } = await getMe();
+  if (!canEdit) return { error: 'אין הרשאה' };
+  const ids = [...new Set(list(userIds, 50).filter(isId))];
+  if (!isId(eventId) || !ids.length || (swap && !isId(swap))) return { error: 'לא נבחר אף אחד' };
+  const { data: e } = await supabase.from('events').select('id, title, event_date, status').eq('id', eventId).maybeSingle();
+  if (!e || e.status === 'cancelled') return { error: 'האירוע לא נמצא' };
+  // Someone who was added meanwhile keeps the answer they gave; only the rows really added come back.
+  const { data: added, error } = await supabase.from('event_staff')
+    .upsert(ids.map((user_id) => ({ event_id: eventId, user_id })), { onConflict: 'event_id,user_id', ignoreDuplicates: true }).select('user_id');
+  if (error) return { error: 'השיבוץ לא נשמר. נסה שוב.' };
+  // Only if they still say no: a changed answer keeps them on the event.
+  if (swap) await supabase.from('event_staff').delete().eq('event_id', eventId).eq('user_id', swap).eq('status', 'declined');
+  const notify = added.map((a) => a.user_id).filter((u) => u !== user.id);
+  if (notify.length && e.status === 'confirmed') {
+    after(() => notifyAssigned(supabase, { id: e.id, title: e.title, event_date: e.event_date }, notify).catch((x) => console.error('push', x?.message)));
+  }
+  revalidatePath('/');
+  revalidatePath('/events');
+  revalidatePath(`/events/${eventId}`);
+  return { ok: true };
 }
 
 // The event's own spec (text and/or file). An empty one removes the row: an event without a spec.
@@ -302,6 +343,8 @@ export async function saveMember(form) {
   });
   await supabase.from('rates').upsert({ email, rate_type: form.get('rate_type') === 'hour' ? 'hour' : 'day', amount: money(form.get('rate')) });
   revalidatePath('/team');
+  revalidatePath('/manage');
+  revalidatePath('/hours/team/[id]', 'page');
 }
 
 export async function setMemberActive(email, active) {
@@ -309,6 +352,8 @@ export async function setMemberActive(email, active) {
   if (typeof email !== 'string' || !email || email === profile.email) return;
   await supabase.from('members').update({ active: active === true }).eq('email', email);
   revalidatePath('/team');
+  revalidatePath('/manage');
+  revalidatePath('/hours/team/[id]', 'page');
 }
 
 // Inventory

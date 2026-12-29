@@ -1,5 +1,7 @@
 import FreshLink from '@/components/FreshLink';
-import HoursTabs from '@/components/HoursTabs';
+import Link from 'next/link';
+import Ico from '@/components/Ico';
+import '@/components/stack.css';
 import '@/components/hours.css';
 import { requireAdmin, getClient } from '@/lib/session';
 import { crewMonth } from '@/lib/hoursData';
@@ -16,16 +18,15 @@ export default async function TeamHours({ searchParams }) {
   const [, by, { data: people, error }] = await Promise.all([
     requireAdmin(),
     crewMonth(supabase, month),
-    supabase.from('profiles').select('id, name, members(role, active), event_staff(count)').order('name'),
+    supabase.from('profiles').select('id, name, members(role, active), event_staff(user_id)').order('name').limit(1, { referencedTable: 'event_staff' }),
   ]);
   if (error) throw error;
   // Active workers, plus managers who are ever put on events. Someone who left stays while the month has hours of theirs.
-  const list = people.filter((p) => by[p.id]?.minutes || (p.members?.active && (p.members.role !== 'admin' || p.event_staff[0]?.count)));
+  const list = people.filter((p) => by[p.id]?.minutes || (p.members?.active && (p.members.role !== 'admin' || p.event_staff.length)));
 
   return (
     <main className="page">
-      <h1 className="display" style={{ fontSize: 30 }}>שעות עבודה</h1>
-      <HoursTabs on="team" />
+      <div className="head"><Link href="/manage" className="round" aria-label="חזרה לניהול"><Ico name="back" /></Link><h1>שעות הצוות</h1></div>
       <section className="hr-block" aria-labelledby="hr-month">
         <h2 id="hr-month" className="hr-sub">{monthLabel(month)}</h2>
         <div className="glass hr-card">

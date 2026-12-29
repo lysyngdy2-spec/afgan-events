@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import HoursReport from '@/components/HoursReport';
+import Ico from '@/components/Ico';
+import TeamPiles from '@/components/TeamPiles';
+import '@/components/stack.css';
 import { requireAdmin, getClient } from '@/lib/session';
 import { personHours } from '@/lib/hoursData';
 import { today } from '@/lib/format';
@@ -14,17 +17,18 @@ export default async function WorkerHours({ params, searchParams }) {
   const now = today().slice(0, 7);
   const m = (await searchParams).m;
   const supabase = await getClient();
-  const [me, { data: person }, rows] = await Promise.all([
+  const [me, { data: person }, rows, { data: rates }] = await Promise.all([
     requireAdmin(),
-    supabase.from('profiles').select('id, name').eq('id', id).maybeSingle(),
+    supabase.from('profiles').select('id, name, email, members(email, name, role, can_edit_events, active)').eq('id', id).maybeSingle(),
     personHours(supabase, id),
+    supabase.from('rates').select('email, rate_type, amount'),
   ]);
   if (!person) notFound();
   return (
     <main className="page">
-      <Link href="/hours/team" className="small hr-back">→ כל העובדים</Link>
-      <h1 className="display" style={{ fontSize: 30 }}>{person.name}</h1>
-      <HoursReport person={person} rows={rows} now={now} initialMonth={isMonth(m) && m <= now ? m : now} email={me.profile.email} />
+      <div className="head"><Link href="/manage" className="round" aria-label="חזרה לניהול"><Ico name="back" /></Link><h1>{person.name}</h1></div>
+      <HoursReport person={{ id: person.id, name: person.name }} rows={rows} now={now} initialMonth={isMonth(m) && m <= now ? m : now} email={me.profile.email} />
+      {person.members && <TeamPiles screen={`member-${id}`} myEmail={me.profile.email} members={[{ ...person.members, rate: (rates || []).find((r) => r.email === person.email) || null, joined: true }]} />}
     </main>
   );
 }
