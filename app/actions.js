@@ -247,7 +247,6 @@ export async function clashes(p) {
 
 // Presets ("תבניות"): built by Nir or an editor. Gear is stored by catalog model
 // (category + name), so a template can hold gear that isn't in the warehouse yet.
-const ICONS = ['sound', 'lights', 'mic', 'stage', 'party', 'wedding', 'talk', 'dj'];
 const hhmm = (t) => (/^\d{2}:\d{2}/.test(t || '') ? t.slice(0, 5) : null);
 export async function savePreset(p) {
   const { supabase, user, canEdit, isAdmin } = await getMe();
@@ -260,13 +259,13 @@ export async function savePreset(p) {
   if (!name) return { error: 'צריך שם למפרט' };
   if (!items.length) return { error: 'המפרט ריק. הוסף לפחות פריט ציוד אחד.' };
   const row = {
-    name, items, icon: ICONS.includes(p.icon) ? p.icon : 'sound',
+    name, items,
     setup_time: hhmm(p.setup_time), start_time: hhmm(p.start_time), end_time: hhmm(p.end_time),
     notes: clean(p.notes, 1000),
     created_by: user.id, updated_at: new Date().toISOString(),
   };
   const q = p.id ? supabase.from('spec_presets').update(row).eq('id', p.id) : supabase.from('spec_presets').insert(row);
-  const { data, error } = await q.select('id, name, icon, items, setup_time, start_time, end_time, notes').single();
+  const { data, error } = await q.select('id, name, items, setup_time, start_time, end_time, notes').single();
   if (error) return { error: error.code === '23505' ? 'כבר יש מפרט בשם הזה' : error.message };
   // Nir picks gear he owns: anything new in the template joins the warehouse, so events built
   // from it get real items. Existing quantities are never lowered.

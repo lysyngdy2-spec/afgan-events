@@ -8,7 +8,7 @@ const SLIDES = [
   { id: 'next', roles: 'all', title: () => 'האירוע הבא שלך, ראשון במסך', text: 'במסך הבית תמיד מחכה האירוע הקרוב: כמה ימים נשארו, מתי להגיע להקמה, ונסיעה בוויז בלחיצה.', Scene: NextCard },
   { id: 'answer', roles: 'all', title: () => 'שיבצו אותך? עונים בלחיצה', text: 'כשמשבצים אותך מופיע כרטיס. "מגיע" או "לא יכול", וניר רואה מיד. אפשר לשנות תשובה עד האירוע.', Scene: Answer },
   { id: 'cal', roles: 'all', title: () => 'הכל נכנס ליומן לבד', text: 'בפרופיל מחברים פעם אחת את היומן של הטלפון. מאז כל שיבוץ נכנס עם תזכורת שבוע לפני, יום לפני ו־3 שעות לפני.', Scene: Calendar },
-  { id: 'build', roles: 'edit', title: () => 'בונים את הבמה', text: 'באירוע חדש בונים את הבמה: נוגעים בנקודה ומוסיפים ציוד, והציור מתעדכן. "פרק לשכבות" מראה סאונד, תאורה, מסכים וחשמל בנפרד. במה שאוהבים שומרים כמפרט לפעם הבאה.', Scene: Build },
+  { id: 'build', roles: 'edit', title: () => 'בוחרים ציוד בשלוש נגיעות', text: 'פותחים הגברה, תאורה או וידאו, פותחים את הסוג, ומוסיפים בפלוס. שורה סגורה מראה מה כבר נבחר. מפרט שחוזר על עצמו שומרים, ובאירוע הבא מתחילים ממנו.', Scene: Build },
   { id: 'clash', roles: 'edit', title: () => 'התנגשויות נצבעות באדום', text: 'עובד שכבר משובץ באותן שעות, או ציוד שתפוס באירוע אחר, מסומנים באדום עוד לפני השמירה.', Scene: Clash },
   { id: 'hours', roles: 'all', title: () => 'רושמים שעות אחרי האירוע', text: 'אחרי כל אירוע רושמים משעה עד שעה, והאפליקציה מסכמת את החודש. בסוף כל חודש ניר מקבל דוח של כל העובדים.', Scene: Hours },
   { id: 'go', roles: 'all', title: () => 'זהו, אפשר להתחיל', text: 'את ההדרכה הזאת אפשר לראות שוב בכל רגע מהפרופיל.', Scene: Go },
@@ -119,15 +119,10 @@ function Calendar() {
 function Build() {
   return (
     <div className="sc-build">
-      <span className="plus-btn">+</span>
-      <div className="fan">{['חתונה', 'כנס', 'מסיבה'].map((t, j) => <span key={t} style={{ '--j': j }}>{t}</span>)}</div>
-      <svg viewBox="0 0 120 70" className="mini-iso">
-        <path className="b1" d="M20 45 L60 25 L100 45 L60 65Z" />
-        <path className="b2" d="M34 40 L60 27 L86 40 L60 53Z" />
-        <path className="b3" d="M28 30v-14l6-3v14ZM92 30v-14l-6-3v14Z" />
-        <path className="b4" d="M30 14 L60 0 L90 14" />
-      </svg>
-      <div className="slider"><span /></div>
+      <div className="b-cat"><b>הגברה</b><i>4</i></div>
+      <div className="b-sub"><b>מיקרופונים</b><i>4</i></div>
+      <div className="b-item"><bdi>SM58</bdi><span>4</span><em>+</em></div>
+      <div className="b-cat last"><b>תאורה</b></div>
     </div>
   );
 }

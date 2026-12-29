@@ -10,7 +10,7 @@ const dropSpec = (path) => files().then((m) => m.dropSpec(path)).catch(() => {})
 // "מפרט" in the event form, for a spec that belongs to the event and not to the warehouse:
 // pasted text, a file, or both. Whatever isn't in use is one small button, so an event without
 // a spec shows just that row.
-// spec = { body, file_path, file_name }. gear / onGear: the warehouse stage, shown by the form itself.
+// spec = { body, file_path, file_name }. gear / onGear: the warehouse gear list, shown by the form itself.
 export default function EventSpec({ spec, setSpec, file, textFirst, gear, onGear, onBusy }) {
   const [text, setText] = useState(textFirst || !!spec.body);
   const [uploading, setUploading] = useState('');

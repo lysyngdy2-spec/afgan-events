@@ -4,7 +4,7 @@ import Link from 'next/link';
 import PresetCard from './PresetCard';
 import { SPEC_ACCEPT } from '@/lib/eventSpec';
 
-// The first screen is just a list of saved specs. The form (with the isometric stage) and the
+// The first screen is just a list of saved specs. The form and the
 // rider reader are loaded right after it shows, while the phone is idle, so the screen opens
 // faster and the next step is ready by the time it's tapped. Once loaded they render directly
 // (no lazy wrapper), so the step change never shows an empty frame.
@@ -27,7 +27,7 @@ const STARTS = {
   none: ['אירוע בלי מפרט', 'רק הפרטים. אפשר להוסיף מפרט גם אחרי השמירה.'],
   text: ['מפרט מטקסט', 'מדביקים או כותבים, וזה נשמר לאירוע כמו שהוא.'],
   file: ['מפרט מקובץ', 'הקובץ מצורף לאירוע, והצוות פותח אותו משם.'],
-  gear: ['מפרט מהמחסן', 'בונים את הבמה מהציוד שלנו.'],
+  gear: ['מפרט מהמחסן', 'פותחים הגברה, תאורה או וידאו ומוסיפים בפלוס.'],
 };
 
 // Step 1: details only, or which kind of spec. Step 2: the same form every time.
@@ -109,7 +109,7 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
         </button>
         <button type="button" className="glass rider-pick" onClick={() => choose(null, 'gear')}>
           <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
-          <b>ציוד מהמחסן</b><span className="small muted">בונים במה מהציוד שלנו</span>
+          <b>ציוד מהמחסן</b><span className="small muted">בוחרים מהציוד שלנו</span>
         </button>
         <button type="button" className="glass rider-pick" onClick={() => { setRider(true); window.scrollTo({ top: 0 }); }}>
           <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M7.8 10.7l2 2 3.6-3.9" /></svg>
@@ -122,8 +122,8 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
       {presets.length > 0 && (
         <>
           <h2 style={{ fontSize: 16, marginTop: 8 }}>או ממפרט שמור</h2>
-          <div className="preset-grid">
-            {presets.map((p) => <PresetCard key={p.id} p={p} onClick={() => choose(p)} />)}
+          <div className="spec-list">
+            {presets.map((p) => <PresetCard key={p.id} p={p} rows={inventory} onClick={() => choose(p)} />)}
           </div>
         </>
       )}
