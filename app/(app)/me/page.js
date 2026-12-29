@@ -1,4 +1,5 @@
 import { getMe } from '@/lib/session';
+import Link from 'next/link';
 import { revalidatePath } from 'next/cache';
 import CalendarLinks from '@/components/CalendarLinks';
 import SignOutButton from '@/components/SignOutButton';
@@ -35,6 +36,10 @@ export default async function Me() {
         <h1 className="display" style={{ fontSize: 30 }}>{p.name}</h1>
         <p className="muted" dir="ltr" style={{ textAlign: 'end' }}>{p.email}</p>
         <PushToggle />
+        <Link href="/claude" className="glass card tap" style={{ color: 'var(--text)', gap: 4 }}>
+          <span style={{ fontSize: 18, fontWeight: 700 }}>חיבור לקלוד</span>
+          <span className="small muted">אומרים לקלוד "יש אירוע ביום חמישי" והוא נכנס לאפליקציה</span>
+        </Link>
         <GearCameraButton />
         {me.isAdmin && <ImportGearList />}
         <form action={savePhone} className="glass card">
