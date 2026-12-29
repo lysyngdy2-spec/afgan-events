@@ -1,13 +1,11 @@
 'use client';
 import Link from 'next/link';
-import GearCameraButton from './GearCameraButton';
 import Ico from './Ico';
-import ImportGearList from './ImportGearList';
 import Stack, { useOpen } from './Stack';
 
 const missing = (n) => (n === 1 ? 'חסרות שעות לאירוע אחד' : `חסרות שעות ל־${n} אירועים`);
 
-export default function ManagePiles({ people, total, month, gear, presets }) {
+export default function ManagePiles({ people, total, month, presets }) {
   const state = useOpen('manage', 'crew');
   return (
     <div className="piles">
@@ -20,11 +18,7 @@ export default function ManagePiles({ people, total, month, gear, presets }) {
         ))}
         <Link key="team" href="/team" className="r r-add">עובד חדש, תעריפים והרשאות<Ico name="go" size={18} /></Link>
       </Stack>
-      <Stack id="gear" state={state} title="מחסן" sub={gear ? `${gear} סוגי ציוד` : 'עוד ריק'}>
-        <Link href="/inventory" className="r"><span className="r-t"><b>מה יש במחסן</b><span>רשימה וכמויות</span></span><Ico name="go" size={18} /></Link>
-        <GearCameraButton label="צילום ציוד חדש" sub="מצלמים ונותנים לו שם" />
-        <ImportGearList />
-      </Stack>
+      <Link href="/inventory" className="solid"><span className="r-t"><b>ציוד</b><span>מה יש במחסן וכמה</span></span><Ico name="go" size={18} /></Link>
       <Stack id="presets" state={state} title="מפרטים" count={presets.length} sub="במות מוכנות לאירוע חדש">
         {presets.map((p) => <Link key={p.id} href={`/presets/${p.id}`} prefetch={false} className="r"><span className="r-t"><b>{p.name}</b></span><Ico name="go" size={18} /></Link>)}
         <Link key="new" href="/presets/new" className="r r-add"><Ico name="plus" />מפרט חדש</Link>
