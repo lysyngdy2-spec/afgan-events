@@ -5,6 +5,8 @@ import CalendarButton from '@/components/CalendarButton';
 import AnswerButtons from '@/components/AnswerButtons';
 import EventSetupFigure from '@/components/EventSetupFigure';
 import LoadChecklist from '@/components/LoadChecklist';
+import SpecText from '@/components/SpecText';
+import { noSpecTable, SPEC_BUCKET } from '@/lib/eventSpec';
 import { withGroups } from '@/lib/catalogGroups';
 import { getMe, getClient } from '@/lib/session';
 import { hm, shekel, dayName, shortDate, daysUntil, wazeUrl } from '@/lib/format';
@@ -16,16 +18,23 @@ export default async function EventPage({ params, searchParams }) {
   const cal = (await searchParams).cal;
   // All four lookups at once; RLS hides finance from non-admins, and we also only show it to admins.
   const supabase = await getClient();
-  const [me, { data: e, error }, { data: vendors }, { data: finRow }] = await Promise.all([
+  const [me, { data: e, error }, { data: vendors }, { data: finRow }, { data: spec, error: specError }] = await Promise.all([
     getMe(),
     supabase.from('events')
       .select('id, title, status, cancelled_at, google_event_id, event_date, setup_time, start_time, end_time, location, notes, contact_name, contact_phone, event_staff(user_id, status, profiles(name, phone)), event_equipment(quantity, loaded_at, profiles(name), equipment(id, name, category, catalog_group, section))')
       .eq('id', id).maybeSingle(),
     supabase.rpc('event_vendor_info', { eid: id }),
     supabase.from('event_finance').select('price, payment_status, client_name, client_phone').eq('event_id', id).maybeSingle(),
+    supabase.from('event_specs').select('body, file_path, file_name').eq('event_id', id).maybeSingle(),
   ]);
   if (error) throw error; // a failed lookup, not a missing event
+  if (specError && !noSpecTable(specError)) throw specError;
   if (!e) notFound();
+  // The file is private. The link is made here (not on tap) because an installed iPhone app opens an
+  // outside address in its own viewer, without this app's sign-in. It lasts a day.
+  const file = spec?.file_path
+    ? (await supabase.storage.from(SPEC_BUCKET).createSignedUrl(spec.file_path, 86400)).data?.signedUrl || null
+    : null;
   const fin = me.isAdmin ? finRow : null;
   const mine = e.event_staff.find((s) => s.user_id === me.user.id);
   const gear = e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity, loaded_at: x.loaded_at, loader: x.profiles?.name || null }));
@@ -60,6 +69,15 @@ export default async function EventPage({ params, searchParams }) {
           {e.location && <a className="btn" href={wazeUrl(e.location)} target="_blank" rel="noreferrer">נווט בוויז · {e.location}</a>}
         </div>
 
+        {(e.contact_name || e.contact_phone) && (
+          <section className="glass card">
+            <div className="row">
+              <span><span className="small muted">איש קשר במקום</span><br />{e.contact_name || <bdi>{e.contact_phone}</bdi>}</span>
+              {e.contact_phone && <a className="btn ghost" style={{ height: 44 }} href={`tel:${e.contact_phone}`} aria-label={`התקשר ל${e.contact_name || e.contact_phone}`}>חייג</a>}
+            </div>
+          </section>
+        )}
+
         {mine && <AnswerButtons eventId={id} status={mine.status} />}
 
         <section className="glass card">
@@ -85,19 +103,32 @@ export default async function EventPage({ params, searchParams }) {
           </section>
         )}
 
-        {gear.length === 0
-          ? <section className="glass card"><h2 style={{ fontSize: 16 }}>מפרט ציוד</h2><p className="muted small">לא הוגדר מפרט.</p></section>
-          : <LoadChecklist eventId={id} eventDate={e.event_date} items={gear} canTick={me.canEdit || !!mine} />}
+        {spec && (
+          <section className="glass card">
+            <h2 style={{ fontSize: 16 }}>מפרט</h2>
+            {spec.file_path && (file
+              ? (
+                <a className="spec-file" href={file} target="_blank" rel="noreferrer">
+                  <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
+                  <span className="nm"><bdi>{spec.file_name || 'קובץ מפרט'}</bdi></span>
+                  <span className="go">פתח</span>
+                </a>
+              )
+              : <p className="small warn">הקובץ {spec.file_name} לא נטען. רענן ונסה שוב.</p>)}
+            {spec.body && <SpecText text={spec.body} />}
+          </section>
+        )}
+        {!spec && gear.length === 0 && me.canEdit && e.status !== 'cancelled' && <FreshLink href={`/events/${id}/edit?spec=1`} className="btn ghost">+ הוסף מפרט</FreshLink>}
+        {gear.length > 0 && <LoadChecklist eventId={id} eventDate={e.event_date} items={gear} canTick={me.canEdit || !!mine} />}
 
         {e.event_equipment.length > 0 && (
           <EventSetupFigure items={withGroups(e.event_equipment.map((x) => ({ ...x.equipment, quantity: x.quantity })))} />
         )}
 
-        {(e.notes || e.contact_name) && (
+        {e.notes && (
           <section className="glass card">
             <h2 style={{ fontSize: 16 }}>הערות</h2>
-            {e.notes && <p style={{ whiteSpace: 'pre-line' }}>{e.notes}</p>}
-            {e.contact_name && <p className="small">איש קשר במקום: {e.contact_name} {e.contact_phone && <a href={`tel:${e.contact_phone}`}><bdi>{e.contact_phone}</bdi></a>}</p>}
+            <p style={{ whiteSpace: 'pre-line' }}>{e.notes}</p>
           </section>
         )}
 

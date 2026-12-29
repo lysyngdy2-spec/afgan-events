@@ -5,6 +5,7 @@ import { after } from 'next/server';
 import { getMe, requireAdmin } from '@/lib/session';
 import { GEAR_TYPES } from '@/lib/setMap';
 import { isSection } from '@/lib/gearCats';
+import { noSpecTable, SPEC_BUCKET, SPEC_PATH } from '@/lib/eventSpec';
 import { notifyAssigned, isPushEndpoint, sendAll, pushReady, firstName } from '@/lib/push';
 
 // Server actions are public POST endpoints: every one checks the role itself (RLS checks again),
@@ -29,6 +30,27 @@ export async function answerAssignment(eventId, status) {
   if (error) return { error: 'התשובה לא נשמרה. נסה שוב.' };
   revalidatePath('/');
   revalidatePath(`/events/${eventId}`);
+}
+
+// The event's own spec (text and/or file). An empty one removes the row: an event without a spec.
+async function saveSpec(supabase, event_id, spec) {
+  const body = clean(spec.body, 20000);
+  const file_path = SPEC_PATH.test(spec.file_path || '') ? spec.file_path : null;
+  const { data: old, error: readError } = await supabase.from('event_specs').select('file_path').eq('event_id', event_id).maybeSingle();
+  if (readError) return noSpecTable(readError) && !body && !file_path ? {} : { error: readError };
+  if (!body && !file_path && !old) return {};
+  const { error } = body || file_path
+    ? await supabase.from('event_specs').upsert({ event_id, body, file_path, file_name: file_path ? clean(spec.file_name, 200) : null, updated_at: new Date().toISOString() })
+    : await supabase.from('event_specs').delete().eq('event_id', event_id);
+  if (error) return { error };
+  // The replaced file goes too, unless a copied event still points at it.
+  if (old?.file_path && old.file_path !== file_path) {
+    after(async () => {
+      const { count, error: e } = await supabase.from('event_specs').select('event_id', { count: 'exact', head: true }).eq('file_path', old.file_path);
+      if (!e && count === 0) await supabase.storage.from(SPEC_BUCKET).remove([old.file_path]);
+    });
+  }
+  return {};
 }
 
 // data comes from EventForm as one object. Only the fields below are read from it.
@@ -108,6 +130,8 @@ export async function saveEvent(data) {
     added.length ? supabase.from('event_staff').insert(added) : {},
     eq.length ? supabase.from('event_equipment').upsert(eq, { onConflict: 'event_id,equipment_id' }) : {},
     adminWork,
+    // A form opened before this version has no spec field: leave what's there.
+    data.spec && typeof data.spec === 'object' ? saveSpec(supabase, id, data.spec) : {},
   ]);
   const failed = results.find((r) => r.error);
   if (failed) return { error: 'האירוע נשמר, אבל חלק מהפרטים לא: ' + failed.error.message, id };
@@ -174,7 +198,7 @@ export async function calendarPayload(id) {
   const { supabase, canEdit, profile } = await getMe();
   if (!canEdit || !isId(id)) return null;
   const { data: e } = await supabase.from('events')
-    .select('id, title, event_date, setup_time, start_time, end_time, location, notes, status, google_event_id, event_staff(status, profiles(email, name))')
+    .select('id, title, event_date, setup_time, start_time, end_time, location, notes, contact_name, contact_phone, status, google_event_id, event_staff(status, profiles(email, name))')
     .eq('id', id).maybeSingle();
   if (!e) return null;
   const crew = (e.event_staff || []).filter((s) => s.status !== 'declined' && s.profiles);
@@ -194,8 +218,9 @@ export async function calendarPayload(id) {
     description: [
       e.setup_time ? `הקמה ${from}, אירוע ${e.start_time.slice(0, 5)} עד ${to}` : null,
       crew.length ? `צוות: ${crew.map((s) => s.profiles.name).join(', ')}` : null,
+      e.contact_name || e.contact_phone ? `איש קשר במקום: ${[e.contact_name, e.contact_phone].filter(Boolean).join(' ')}` : null,
       e.notes || null,
-      `כל הפרטים והמפרט: ${url}`,
+      `כל הפרטים באפליקציה: ${url}`,
     ].filter(Boolean).join('\n'),
   };
 }

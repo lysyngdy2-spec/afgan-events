@@ -283,8 +283,6 @@ a.srow:active{opacity:.6}
 .preset-card:active{transform:scale(.97);background:var(--surface-2)}
 .preset-card b{font-size:17px;font-weight:600;line-height:1.25}
 .preset-card .p-ico{width:44px;height:44px;border-radius:22px;background:var(--amber);color:var(--amber-ink);display:inline-flex;align-items:center;justify-content:center;margin-bottom:auto}
-.empty-presets{background:var(--surface);border:1px dashed rgba(255,255,255,0.18);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:8px}
-.empty-presets b{font-size:18px}
 .from-preset{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px;border-radius:20px;background:var(--surface);border:1px solid var(--line);color:var(--text);font:inherit;text-align:start;cursor:pointer}
 .from-preset > span:first-child{display:flex;flex-direction:column;gap:2px}
 .from-preset b{font-weight:600}
@@ -444,3 +442,17 @@ a[data-going]{opacity:.55}
 .load-row.on .load-name .small{color:var(--green)}
 @media (prefers-reduced-motion:reduce){.load-dot,.load-bar i,.load-row{transition:none}}
 .load-name bdi{align-self:flex-start;max-width:100%;overflow-wrap:anywhere}
+/* The event's own spec: pasted text and a file */
+.spec-paste{display:flex;flex-direction:column;gap:8px}
+.spec-paste textarea{min-height:180px;line-height:1.55}
+.spec-add{display:flex;flex-wrap:wrap;gap:8px}
+.spec-file{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border-radius:16px;background:var(--surface-2);color:var(--text)}
+.spec-file .rider-ico,.spec-file .spin{flex:none;margin:0}
+.spec-file .nm{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.spec-file .nm bdi{align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+a.spec-file{text-decoration:none}
+a.spec-file .go{color:var(--amber);font-weight:500;flex:none}
+.spec-text{display:flex;flex-direction:column;gap:4px;line-height:1.55;overflow-wrap:anywhere}
+.spec-text .head{font-weight:700;margin-top:6px}
+.spec-text .gap{height:6px}
+.spec-text .item{display:list-item;list-style:disc inside}

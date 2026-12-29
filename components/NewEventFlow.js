@@ -1,7 +1,8 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import PresetCard from './PresetCard';
+import { SPEC_ACCEPT } from '@/lib/eventSpec';
 
 // The first screen is just a list of saved specs. The form (with the isometric stage) and the
 // rider reader are loaded right after it shows, while the phone is idle, so the screen opens
@@ -21,10 +22,21 @@ const Failed = () => (
   </div>
 );
 
-// Step 1: pick one of your own templates (or start blank). Step 2: the normal form, filled in.
+// What the form says at its top for each way in.
+const STARTS = {
+  none: ['אירוע בלי מפרט', 'רק הפרטים. אפשר להוסיף מפרט גם אחרי השמירה.'],
+  text: ['מפרט מטקסט', 'מדביקים או כותבים, וזה נשמר לאירוע כמו שהוא.'],
+  file: ['מפרט מקובץ', 'הקובץ מצורף לאירוע, והצוות פותח אותו משם.'],
+  gear: ['מפרט מהמחסן', 'בונים את הבמה מהציוד שלנו.'],
+};
+
+// Step 1: details only, or which kind of spec. Step 2: the same form every time.
 export default function NewEventFlow({ inventory, members, presets, isAdmin, myEmail }) {
-  // undefined = still choosing (saved spec, client rider or blank), null = blank.
+  // undefined = still choosing, null = no saved spec (start says how the form opens).
   const [picked, setPicked] = useState(undefined);
+  const [start, setStart] = useState('none');
+  const [file, setFile] = useState(null);
+  const fileRef = useRef(null);
   const [mods, setMods] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -54,7 +66,7 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     };
   }, [picked, byModel]);
 
-  const choose = (p) => { setPicked(p); window.scrollTo({ top: 0 }); };
+  const choose = (p, how = 'gear', f = null) => { setPicked(p); setStart(how); setFile(f); window.scrollTo({ top: 0 }); };
   // Building from the client's rider: its own screen, then the form like any saved spec.
   const [rider, setRider] = useState(false);
   // Tapped before the idle load finished: fetch now.
@@ -67,38 +79,54 @@ export default function NewEventFlow({ inventory, members, presets, isAdmin, myE
     return (
       <div key="form" className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <button type="button" className="from-preset" onClick={() => setPicked(undefined)}>
-          <span><b>{picked ? `ממפרט: ${picked.name}` : 'אירוע ריק'}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : 'ממלאים הכל ידנית.'}</span></span>
+          <span><b>{picked ? `ממפרט: ${picked.name}` : STARTS[start][0]}</b><span className="small muted">{picked ? 'הציוד, השעות וההערות כבר מולאו. אפשר לשנות הכל.' : STARTS[start][1]}</span></span>
           <span className="swap">החלף</span>
         </button>
         {initial?.missing?.length > 0 && (
           <p className="small warn">לא במחסן: {initial.missing.map((m) => `${m.name} ×${m.quantity}`).join(', ')}. אפשר להשלים מספק השכרה.</p>
         )}
-        <EventForm key={picked?.id || 'blank'} initial={initial} members={members} inventory={inventory} presets={presets} isAdmin={isAdmin} myEmail={myEmail} />
+        <EventForm key={picked?.id || start} start={start} specFile={file} initial={initial} members={members} inventory={inventory} presets={presets} isAdmin={isAdmin} myEmail={myEmail} />
       </div>
     );
   }
 
   return (
     <div key="pick" className="enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <button type="button" className="rider-entry" onClick={() => { setRider(true); window.scrollTo({ top: 0 }); }}>
-        <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
-        <span><b>הוספה לפי מפרט לקוח</b><span className="small muted">PDF, צילום או טקסט. נבדק מול המחסן, עם חלופות למה שאין.</span></span>
+      <button type="button" className="rider-entry" onClick={() => choose(null, 'none')}>
+        <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+        <span><b>אירוע בלי מפרט</b><span className="small muted">מיקום, שעות, איש קשר וצוות, ונשלח.</span></span>
       </button>
 
-      {presets.length > 0 ? (
+      <h2 style={{ fontSize: 16, marginTop: 8 }}>אירוע עם מפרט</h2>
+      <div className="grid2">
+        <button type="button" className="glass rider-pick" onClick={() => choose(null, 'text')}>
+          <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M8 5H5v16h14V5h-3" /><path d="M8 3h8v4H8zM8.5 12h7M8.5 16h5" /></svg>
+          <b>הדבקת טקסט</b><span className="small muted">מקלוד, וואטסאפ או מייל</span>
+        </button>
+        <button type="button" className="glass rider-pick" onClick={() => fileRef.current?.click()}>
+          <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M7 3h7l5 5v13H7z" /><path d="M14 3v5h5M10 13h6M10 17h6" /></svg>
+          <b>PDF או תמונה</b><span className="small muted">מצורף לאירוע כמו שהוא</span>
+        </button>
+        <button type="button" className="glass rider-pick" onClick={() => choose(null, 'gear')}>
+          <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" /><path d="M4 7.5l8 4.5 8-4.5M12 12v9" /></svg>
+          <b>ציוד מהמחסן</b><span className="small muted">בונים במה מהציוד שלנו</span>
+        </button>
+        <button type="button" className="glass rider-pick" onClick={() => { setRider(true); window.scrollTo({ top: 0 }); }}>
+          <svg className="rider-ico" viewBox="0 0 24 24" aria-hidden><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M7.8 10.7l2 2 3.6-3.9" /></svg>
+          <b>בדיקת מפרט לקוח</b><span className="small muted">מה יש במחסן, וחלופות</span>
+        </button>
+      </div>
+      {/* Opened right from the tap, so choosing the file is the only step before the form. */}
+      <input ref={fileRef} type="file" accept={SPEC_ACCEPT} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) choose(null, 'file', f); }} />
+
+      {presets.length > 0 && (
         <>
-          <p className="muted">מתחילים ממפרט שמור, והבמה, השעות וההערות מוכנים. או יוצרים מפרט חדש.</p>
+          <h2 style={{ fontSize: 16, marginTop: 8 }}>או ממפרט שמור</h2>
           <div className="preset-grid">
             {presets.map((p) => <PresetCard key={p.id} p={p} onClick={() => choose(p)} />)}
           </div>
         </>
-      ) : (
-        <div className="empty-presets">
-          <b>עוד אין מפרטים</b>
-          <p className="muted">בונים במה לאירוע, ובסוף אפשר לשמור אותה כמפרט, למשל "חתונה 300 איש". מאז כל אירוע כזה נפתח מוכן.</p>
-        </div>
       )}
-      <button type="button" className="btn accent full" onClick={() => choose(null)}>צור מפרט חדש</button>
       <Link href="/events?past=1" className="small" style={{ alignSelf: 'center', padding: 10 }}>או שכפל מפרט קיים</Link>
     </div>
   );
