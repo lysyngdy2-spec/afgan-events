@@ -23,7 +23,7 @@ export default function AnswerButtons({ eventId, status }) {
   const problem = err && <p className="warn small" role="alert">{err}</p>;
   if (status === 'confirmed') return (
     <>
-      <span className="small" style={{ color: 'var(--green)' }}>אישרת · <button disabled={busy} onClick={() => answer('declined')} style={{ background: 'none', border: 0, color: 'var(--muted)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 8 }}>{label('declined', 'לא אוכל להגיע')}</button></span>
+      <span className="small" style={{ color: 'var(--green)' }}>אישרת · <button disabled={busy} onClick={() => answer('declined')} style={{ background: 'none', border: 0, color: 'var(--muted)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 8, minHeight: 44 }}>{label('declined', 'לא אוכל להגיע')}</button></span>
       {problem}
     </>
   );

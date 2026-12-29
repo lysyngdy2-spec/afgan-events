@@ -227,10 +227,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .lens.drag{transition:width .48s var(--spring),background .2s,box-shadow .2s}
 @media (prefers-reduced-motion:reduce){.lens.lift{transform:none}}
 
-/* Home: dark hero with one huge number, pill actions, a raised summary card, then a white sheet. */
-.home{padding-bottom:0;gap:0;min-height:100dvh;overflow-x:clip}
-.hero{position:relative;display:flex;flex-direction:column;gap:22px;padding-bottom:26px}
-.hero-top{display:flex;justify-content:space-between;align-items:center;height:48px}
+/* Home: one huge number, the next event, the one big action, and the rest folded into piles. */
+.home{gap:26px}
+.hero{display:flex;flex-direction:column;gap:18px}
+.hero-top{display:flex;align-items:center;gap:8px;height:48px}
+.hero-top img{margin-inline-start:auto}
+.hero-top .avatar{width:48px;height:48px;border-radius:24px}
 .avatar{width:44px;height:44px;border-radius:22px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-weight:700;font-size:17px;position:relative}
 .avatar.me{background:var(--text);color:var(--ink)}
 .hero-copy{display:flex;flex-direction:column;gap:6px;animation:lift .45s var(--out) both}
@@ -240,32 +242,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--amber);outline-o
 .hero-sub{font-size:17px;font-weight:500;line-height:1.35}
 .summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-radius:24px;background:var(--surface-2);color:var(--text);animation:lift .45s .08s var(--out) both;transition:transform .12s}
 .summary:active{transform:scale(.98)}
+.summary-t{display:flex;gap:22px}
+.summary-t>span{display:flex;flex-direction:column}
 .summary .k{font-size:14px;color:var(--muted)}
 .summary .v{font-size:22px;font-weight:700;white-space:nowrap}
-.summary .v.r{font-size:18px;font-weight:500}
+.summary .v2{line-height:28px;font-size:18px;font-weight:500}
 .stack{display:flex;align-items:center;flex-direction:row-reverse}
 .stack .avatar{width:40px;height:40px;font-size:15px;margin-inline-start:-10px;border:3px solid var(--surface-2)}
 .stack .more{width:30px;height:30px;font-size:12px;background:#4A4F54;color:var(--text)}
 .c0{background:var(--amber);color:var(--amber-ink)}.c1{background:var(--mint);color:#032B22}.c2{background:var(--blue);color:#021A2B}.c3{background:#E9EBE8;color:var(--ink)}
-.sheet{flex-grow:1;margin:0 -20px;box-shadow:0 300px 0 0 var(--sheet);background:var(--sheet);color:var(--ink);border-radius:32px 32px 0 0;padding:10px 20px calc(120px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:4px;animation:sheetup .5s .1s var(--out) both}
-@keyframes sheetup{from{transform:translateY(30px);opacity:0}}
-.sheet .handle{width:38px;height:5px;border-radius:3px;background:#DADDDA;margin:0 auto 6px}
-.sheet-head{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;height:48px}
-.sheet-head h2{text-align:center;font-size:18px;font-weight:600}
-.icon-btn{width:40px;height:40px;border-radius:20px;background:#F2F3F1;color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
-.sheet h3{font-size:14px;font-weight:500;color:var(--ink-muted);margin:14px 0 2px}
-.srow{display:flex;align-items:center;gap:14px;min-height:68px;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--ink-line);transition:opacity .12s}
-.srow:last-child{border-bottom:0}
-a.srow:active{opacity:.6}
-.srow .avatar{background:var(--ink);color:#fff;font-size:16px}
-.srow .avatar .st{position:absolute;bottom:-1px;left:-1px;width:14px;height:14px;border-radius:7px;border:2.5px solid var(--sheet)}
-.srow .t{flex-grow:1;min-width:0}
-.srow .t b{display:block;font-size:17px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.srow .t span{font-size:14px;color:var(--ink-muted)}
-.srow .end{font-size:16px;font-weight:500;flex-shrink:0}
-.srow .cta{height:36px;padding:0 16px;border-radius:18px;background:var(--ink);color:#fff;font-size:14px;font-weight:500;display:inline-flex;align-items:center;flex-shrink:0}
-.sheet a:not(.srow):not(.cta):not(.icon-btn){color:var(--ink);font-weight:500}
-.sheet .empty{color:var(--ink-muted);padding:18px 0}
 
 /* The one big action: full width, yellow, 64px. Same on Home, Events and Templates. */
 .btn.cta-big{width:100%;height:64px;border-radius:32px;background:var(--amber);color:var(--amber-ink);font-size:19px;font-weight:700;gap:12px;animation:lift .45s .04s var(--out) both;box-shadow:0 8px 24px rgba(254,232,68,0.18)}
@@ -420,23 +405,20 @@ a[data-going]{opacity:.55}
 .manual-head{display:flex;align-items:center;gap:16px;padding-top:8px}
 .manual-head > div{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 
-/* Loading checklist (event gear): green = in the vehicle, red = not yet */
-.load-count{font-size:14px;font-weight:600;color:var(--red-text)}
-.load-count.ok{color:var(--green)}
-.load-bar{height:6px;border-radius:3px;background:rgba(255,107,94,0.22);overflow:hidden}
-.load-bar i{display:block;height:100%;background:var(--green);border-radius:3px;transition:width .35s var(--out)}
+/* Loading checklist (event gear): green = in the vehicle, an empty ring = not yet */
+.load-group{padding:14px 18px 4px}
+.load-group h3{font-weight:500;margin:0}
 .load-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font:inherit;text-align:start;cursor:pointer;transition:transform .12s}
 .load-row:last-child{border-bottom:0}
 .load-row{content-visibility:auto;contain-intrinsic-size:auto 57px}
 .load-row:active:not(:disabled){transform:scale(.98)}
 .load-row:disabled{cursor:default}
 .load-dot{flex:none;width:30px;height:30px;border-radius:15px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;transition:background .18s,border-color .18s,transform .25s var(--spring)}
-.load-row.off .load-dot{border:2px solid var(--red);background:rgba(255,107,94,0.12)}
+.load-row.off .load-dot{border:2px solid #5b6168}
 .load-row.on .load-dot{border:2px solid var(--green);background:var(--green);color:#06261E;transform:scale(1.06)}
 .load-name{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
-.load-row.off .load-name .small{color:var(--red-text)}
-.load-row.on .load-name .small{color:var(--green)}
-@media (prefers-reduced-motion:reduce){.load-dot,.load-bar i,.load-row{transition:none}}
+.load-row .load-name .small{color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.load-dot,.load-row{transition:none}}
 .load-name bdi{align-self:flex-start;max-width:100%;overflow-wrap:anywhere}
 /* The event's own spec: pasted text and a file */
 .spec-paste{display:flex;flex-direction:column;gap:8px}
