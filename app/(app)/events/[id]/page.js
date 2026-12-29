@@ -68,7 +68,7 @@ export default async function EventPage({ params, searchParams }) {
           </div>
         )}
         {contact && !e.contact_phone && <p className="muted">איש קשר במקום: {e.contact_name}</p>}
-        {mine && !off && <AnswerButtons eventId={id} status={mine.status} />}
+        {mine && !off && days >= 0 && <AnswerButtons eventId={id} status={mine.status} />}
       </section>
 
       <EventSections e={{ id, title: e.title, event_date: e.event_date, notes: e.notes, event_staff: e.event_staff }} me={{ canEdit: me.canEdit, userId: me.user.id }}

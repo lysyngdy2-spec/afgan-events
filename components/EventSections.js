@@ -26,7 +26,7 @@ export default function EventSections({ e, me, gear, stage, vendors, spec, file,
 
   return (
     <div className="piles">
-      <Stack id="crew" state={state} title="צוות" count={staff.length} tone={me.canEdit && (out.length || !staff.length) ? 'red' : ''}
+      <Stack id="crew" state={state} title="צוות" count={staff.length} tone={canStaff && (out.length || !staff.length) ? 'red' : ''}
         sub={!staff.length ? 'עוד לא שובץ אף אחד' : out.length ? `${nameOf(out[0])} לא יכול להגיע` : waiting.length === 1 ? `${nameOf(waiting[0])} עוד לא ענה` : waiting.length ? `${waiting.length} עוד לא ענו` : 'כולם אישרו'}>
         {staff.map((s) => (
           <div key={s.user_id} className="r">
