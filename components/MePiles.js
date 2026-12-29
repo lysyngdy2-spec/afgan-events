@@ -1,6 +1,8 @@
 'use client';
+import Link from 'next/link';
 import CalendarLinks from './CalendarLinks';
 import GearCameraButton from './GearCameraButton';
+import Ico from './Ico';
 import PushToggle from './PushToggle';
 import ReplayTour from './ReplayTour';
 import SignOutButton from './SignOutButton';
@@ -19,6 +21,7 @@ export default function MePiles({ email, phone, token, savePhone, rotateToken, c
         </div>
         <form key="new" action={rotateToken} className="r-form"><button className="btn ghost" style={{ width: '100%', fontSize: 14 }}>הקישור דלף? צור קישור חדש</button></form>
       </Stack>
+      <Link href="/claude" className="solid"><span className="r-t"><b>חיבור לקלוד</b><span>אומרים לו שיש אירוע, והוא נכנס לאפליקציה</span></span><Ico name="go" size={18} /></Link>
       <Stack id="phone" state={state} title="הטלפון שלי" sub={phone ? <bdi>{phone}</bdi> : 'כדי שהצוות יוכל להתקשר אליך'}>
         <form action={savePhone} className="r-form" style={{ display: 'flex', gap: 8 }}>
           <input name="phone" type="tel" dir="ltr" defaultValue={phone || ''} aria-label="מספר טלפון" autoComplete="tel" />

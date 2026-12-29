@@ -13,7 +13,7 @@ const I = {
 };
 
 const useIsoLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const keyOf = (path, isAdmin) => (path === '/' ? 'home' : path.startsWith('/events') ? 'events' : path.startsWith('/me') ? 'me' : path.startsWith('/hours') && !isAdmin ? 'hours' : 'manage');
+const keyOf = (path, isAdmin) => (path === '/' ? 'home' : path.startsWith('/events') ? 'events' : path.startsWith('/me') || path === '/claude' ? 'me' : path.startsWith('/hours') && !isAdmin ? 'hours' : 'manage');
 
 // Liquid-glass tab bar. Tap a tab, or press anywhere on the bar and slide: the lens lifts,
 // follows the finger, magnifies the tab under it and springs onto the one you release on.

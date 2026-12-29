@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { supabaseServer } from '@/lib/supabase-server';
+import { AUTHORIZATION_ID } from '@/lib/mcp/consent';
 
 // Google Identity Services posts the signed ID token here (redirect mode).
 // Supabase verifies the token's signature, audience (our client ID) and nonce.
@@ -22,5 +23,8 @@ export async function POST(request) {
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: credential, nonce });
   store.set('g_nonce', '', { path: '/auth', maxAge: 0, secure: true, sameSite: 'none' });
   if (error) return fail();
-  return NextResponse.redirect(`${origin}/`, 303);
+  // Signed in on the way to connecting Claude (see middleware.js): back to that screen.
+  const asked = store.get('claude_connect')?.value;
+  if (asked) store.set('claude_connect', '', { path: '/auth', maxAge: 0, secure: true, sameSite: 'none' });
+  return NextResponse.redirect(AUTHORIZATION_ID.test(asked || '') ? `${origin}/oauth/consent?authorization_id=${asked}` : `${origin}/`, 303);
 }
