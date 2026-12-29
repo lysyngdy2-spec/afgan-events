@@ -48,7 +48,7 @@ function Stage({ items, title }) {
   // Exploded callouts: one column at the side, each at its layer's height, never overlapping.
   const tags = (() => {
     if (!exploded) return [];
-    const t = LAYERS.map((l, li) => ({ l, li })).filter(({ l }) => l.zone).map(({ l, li }) => { const p = at(built.anchors[l.zone], li); return { l, li, top: parseFloat(p.top), ax: parseFloat(p.left), ay: parseFloat(p.top) }; }).sort((a, b) => a.top - b.top);
+    const t = LAYERS.map((l, li) => ({ l, li })).filter(({ l }) => l.zone).map(({ l, li }) => ({ l, li, top: parseFloat(at(built.anchors[l.zone], li).top) })).sort((a, b) => a.top - b.top);
     for (let i = 1; i < t.length; i++) t[i].top = Math.max(t[i].top, t[i - 1].top + 11);
     const over = t[t.length - 1].top - 92;
     if (over > 0) t.forEach((x) => (x.top -= over));
@@ -98,7 +98,7 @@ function Beams({ lights, floor }) {
     if (!ls.length) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0, visible = true;
-    const t0 = performance.now();
+    const t0 = performance.now() - 4000; // start mid-sweep, with the beams apart
     const cx = (floor.x0 + floor.x1) / 2, cy = (floor.y0 + floor.y1) / 2;
     const ax = (floor.x1 - floor.x0) / 2 - 3, ay = (floor.y1 - floor.y0) / 2 - 2;
     let last = 0;
@@ -120,7 +120,7 @@ function Beams({ lights, floor }) {
       });
       if (visible && !still) raf = requestAnimationFrame(draw);
     };
-    draw(t0 + 4000);
+    draw(performance.now());
     const el = root.current?.ownerSVGElement;
     const io = el && new IntersectionObserver(([e]) => { visible = e.isIntersecting; cancelAnimationFrame(raf); if (visible && !still) raf = requestAnimationFrame(draw); });
     io?.observe(el);

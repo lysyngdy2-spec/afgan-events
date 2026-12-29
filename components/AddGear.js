@@ -45,7 +45,8 @@ export default function AddGear({ into, onClose, onAdded, manual = false }) {
   // Where it goes in the gear list: category -> sub-category (-> which kind, only when the sub has a few).
   const [pcat, setPcat] = useState(into ? CAT_OF(into.id) : 'sound');
   const [place, setPlace] = useState(into?.id || null);
-  const [type, setType] = useState(() => GEAR_TYPES.find((t) => t.sub === into?.id)?.id || null);
+  // Opened from inside a place with a few kinds, none is assumed: a guess would mislabel the gear.
+  const [type, setType] = useState(() => { const k = GEAR_TYPES.filter((t) => t.sub === into?.id); return k.length === 1 ? k[0].id : null; });
   const choose = (id) => { setPlace(id); setType(GEAR_TYPES.find((t) => t.sub === id).id); setErr(''); };
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -85,19 +86,22 @@ export default function AddGear({ into, onClose, onAdded, manual = false }) {
   const pick = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const bmp = await createImageBitmap(f);
-    setShot(await toSquare(bmp, bmp.width, bmp.height));
-    setStream(null);
+    e.target.value = ''; // so the same file can be picked again
+    try {
+      const bmp = await createImageBitmap(f);
+      setShot(await toSquare(bmp, bmp.width, bmp.height));
+      setStream(null);
+    } catch { setCamErr('התמונה לא נפתחה. נסה תמונה אחרת.'); }
   };
 
-  const t = GEAR_TYPES.find((x) => x.id === type) || GEAR_TYPES[0];
   const kinds = GEAR_TYPES.filter((x) => x.sub === place);
+  const t = kinds.find((x) => x.id === type) || kinds[0];
   // Suggestions from the catalog for the chosen kind, so typing a model is a tap.
   const models = (() => {
     if (!place) return [];
     const c = catalog.categories.find((x) => x.name === t.category);
     if (!c) return [];
-    const g = c.groups?.find((x) => x.name === t.group);
+    const g = type && c.groups?.find((x) => x.name === t.group);
     return g ? g.items : c.groups ? c.groups.flatMap((x) => x.items) : c.items || [];
   })();
 
@@ -117,7 +121,7 @@ export default function AddGear({ into, onClose, onAdded, manual = false }) {
         if (up.error) throw new Error(up.error.message);
         photo_url = sb.storage.from('equipment').getPublicUrl(path).data.publicUrl;
       }
-      const res = await addGear({ name, section: place, category: t.category, group: into ? null : t.group, quantity: qty, photo_url, tone: shot?.tone });
+      const res = await addGear({ name, section: place, category: t.category, group: type ? t.group : null, quantity: qty, photo_url, tone: shot?.tone });
       if (res.error) throw new Error(res.error);
       onAdded?.(res.row);
     } catch (e) { setErr(e.message || 'לא נשמר'); setBusy(false); }
@@ -130,7 +134,7 @@ export default function AddGear({ into, onClose, onAdded, manual = false }) {
           <div className="cam-view">
             {stream ? <video ref={video} playsInline muted autoPlay /> : <div className="cam-empty">{camErr || 'פותח מצלמה…'}</div>}
             <div className="cam-frame" aria-hidden="true" />
-            <p className="cam-tip">מרכזים את הציוד בריבוע, על רקע נקי</p>
+            <p className="cam-tip" role="status">{(stream && camErr) || 'מרכזים את הציוד בריבוע, על רקע נקי'}</p>
           </div>
           <div className="cam-bar">
             <button type="button" className="chip" onClick={manual ? () => { setStream(null); setMode('manual'); } : onClose}>{manual ? 'חזרה' : 'ביטול'}</button>
@@ -159,12 +163,13 @@ export default function AddGear({ into, onClose, onAdded, manual = false }) {
           <div className="type-chips">
             {CATS.find((c) => c.id === pcat).subs.map((x) => <button key={x.id} type="button" aria-pressed={place === x.id} className={`chip ${place === x.id ? 'on' : ''}`} onClick={() => choose(x.id)}>{x.name}</button>)}
           </div>
+          </>}
+          {into && kinds.length > 1 && <div className="small muted">מה זה? (לא חובה)</div>}
           {kinds.length > 1 && (
-            <div className="type-chips kinds" aria-label="איזה?">
-              {kinds.map((x) => <button key={x.id} type="button" aria-pressed={type === x.id} className={`chip ${type === x.id ? 'on' : ''}`} onClick={() => setType(x.id)}>{x.label}</button>)}
+            <div className="type-chips kinds" role="group" aria-label="מה זה?">
+              {kinds.map((x) => <button key={x.id} type="button" aria-pressed={type === x.id} className={`chip ${type === x.id ? 'on' : ''}`} onClick={() => setType(into && type === x.id ? null : x.id)}>{x.label}</button>)}
             </div>
           )}
-          </>}
           <div className="row"><span>כמה יש במחסן?</span>
             <span className="stepper"><button type="button" aria-label="הוסף" onClick={() => setQty((q) => Math.min(999, q + 1))}>+</button><b style={{ minWidth: 24, textAlign: 'center' }}>{qty}</b><button type="button" aria-label="הפחת" onClick={() => setQty((q) => Math.max(1, q - 1))}>−</button></span>
           </div>

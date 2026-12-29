@@ -16,8 +16,9 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   const [name, setName] = useState(preset?.name || '');
   const byKey = useMemo(() => new Map(initialInventory.map((i) => [key(i), i.id])), [initialInventory]);
   const [qty, setQty] = useState(() => Object.fromEntries((preset?.items || []).filter((x) => byKey.has(key(x))).map((x) => [byKey.get(key(x)), x.quantity])));
-  // Gear from older specs that is no longer in the warehouse: kept as is.
-  const extra = (preset?.items || []).filter((x) => !byKey.has(key(x)));
+  // Gear from older specs that is not in the warehouse: kept as is, until it is added here.
+  const stocked = useMemo(() => new Set(inventory.map(key)), [inventory]);
+  const extra = (preset?.items || []).filter((x) => !stocked.has(key(x)));
   const [times, setTimes] = useState({ setup_time: preset?.setup_time?.slice(0, 5) || '', start_time: preset?.start_time?.slice(0, 5) || '', end_time: preset?.end_time?.slice(0, 5) || '' });
   const [notes, setNotes] = useState(preset?.notes || '');
   const [err, setErr] = useState('');
@@ -26,8 +27,7 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
 
   const chosen = inventory.filter((i) => qty[i.id] > 0);
   const mine = chosen.map((i) => ({ category: i.category, name: i.name, quantity: qty[i.id] }));
-  const have = new Set(mine.map(key));
-  const items = [...mine, ...extra.filter((x) => !have.has(key(x)))];
+  const items = [...mine, ...extra];
   const save = () => run(async () => {
     setErr('');
     const res = await savePreset({ id: preset?.id, name, notes, ...times, items });
@@ -40,7 +40,7 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
     if (!sure) return setSure(true);
     run(async () => {
       const res = await deletePreset(preset.id);
-      if (res.error) return setErr(res.error);
+      if (res.error) { setSure(false); return setErr(res.error); }
       router.push('/presets');
       router.refresh();
       return LEAVING;
