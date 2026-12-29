@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { savePushSubscription, removePushSubscription, testPush } from '@/app/actions';
 
 // Push notifications on this phone: "you were added to an event, waiting for your answer".
@@ -7,6 +7,8 @@ import { savePushSubscription, removePushSubscription, testPush } from '@/app/ac
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 const DISMISS = 'afgan-push-later';
 const SYNCED = 'afgan-push-synced';
+const OFF = 'afgan-push-off';           // turned off by hand on this phone: don't turn it back on by itself
+const ENDPOINT = 'afgan-push-endpoint'; // the address the server has for this phone
 
 function keyBytes(b64) {
   const s = (b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
@@ -20,9 +22,46 @@ function isInstalled() {
   return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 }
 
-// The service worker is only registered in production, so don't wait for it forever.
-function swReady() {
-  return Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(() => r(null), 5000))]);
+// The phone's push service can hang without ever answering, so every step has a limit.
+function limit(promise, ms) {
+  let t;
+  const late = new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'Timeout' })), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(t));
+}
+
+// Registering again is harmless (AppRuntime does it too), and covers a phone where that one failed.
+// In development there is no service worker.
+async function swReady() {
+  if (process.env.NODE_ENV !== 'production') return null;
+  await limit(navigator.serviceWorker.register('/sw.js'), 10000);
+  return limit(navigator.serviceWorker.ready, 10000);
+}
+
+// Subscribes this phone and saves it on the server. Permission must already be granted.
+async function connect() {
+  const reg = await swReady();
+  if (!reg) throw Object.assign(new Error('no service worker'), { name: 'NoWorker' });
+  const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(KEY) };
+  const fresh = () => limit(reg.pushManager.subscribe(opts), 15000);
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    // The first try after an install can fail for a moment: once more before giving up.
+    try { sub = await fresh(); } catch (x) { if (x.name === 'NotAllowedError' || x.name === 'Timeout') throw x; sub = await fresh(); }
+  }
+  let r = await savePushSubscription(sub.toJSON());
+  if (r?.taken) {
+    // This phone's address is saved under someone else who used the app here: get a new one.
+    await sub.unsubscribe().catch(() => {});
+    sub = await fresh();
+    r = await savePushSubscription(sub.toJSON());
+  }
+  if (!r?.ok) throw Object.assign(new Error(r?.error || 'save'), { name: 'Save' });
+  // The phone got a new address: forget the old one, or it may get every message twice.
+  const old = localStorage.getItem(ENDPOINT);
+  if (old && old !== sub.endpoint) removePushSubscription(old).catch(() => {});
+  localStorage.setItem(ENDPOINT, sub.endpoint);
+  localStorage.setItem(SYNCED, String(Date.now()));
+  localStorage.removeItem(OFF);
 }
 
 // loading | ios-install | unsupported | denied | off | on
@@ -34,60 +73,89 @@ function baseState() {
   return 'check';
 }
 
+const UnsupportedHelp = () => <p className="small muted">הדפדפן הזה לא תומך בהתראות. פתח את האפליקציה מהמסך הראשי של הטלפון (כרום באנדרואיד, ספארי באייפון).</p>;
+const DeniedHelp = () => <p className="small muted">ההתראות חסומות בטלפון הזה, ורק בהגדרות אפשר לפתוח אותן. <b style={{ color: 'var(--text)' }}>אנדרואיד:</b> לחיצה ארוכה על האייקון של Afgan S&amp;L, פרטי האפליקציה, התראות, ומפעילים. <b style={{ color: 'var(--text)' }}>אייפון:</b> הגדרות, התראות, Afgan S&amp;L, ומפעילים. אחר כך חוזרים לכאן וזה יתחבר לבד.</p>;
+
 export default function PushToggle({ banner = false }) {
   const [state, setState] = useState('loading');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [hidden, setHidden] = useState(true);
+  const [asking, setAsking] = useState(false);   // the phone's own "allow?" prompt is up
+  const [tried, setTried] = useState(false);     // tapped in this visit: always say how it ended
+  const running = useRef(null);
+  const tapped = useRef(false);
+
+  // One connection at a time: the tap and the permission listener can both get here.
+  const turnOn = useCallback(() => {
+    running.current ||= (async () => {
+      setBusy(true); setMsg('');
+      try {
+        await connect();
+        setState('on');
+      } catch (x) {
+        setState('off');
+        // Only after a tap: reconnecting by itself fails quietly and is tried again next time.
+        // The short code makes a screenshot from a worker's phone enough to tell what failed.
+        if (tapped.current) setMsg(`לא הצלחתי להפעיל את ההתראות. בדוק שיש קליטה ונסה שוב. (קוד: ${x?.name || 'Error'})`);
+      } finally { setBusy(false); running.current = null; }
+    })();
+    return running.current;
+  }, []);
 
   useEffect(() => {
-    let alive = true;
-    const base = baseState();
+    let alive = true, status = null;
     if (banner) setHidden(localStorage.getItem(DISMISS) === '1');
-    if (base !== 'check') { setState(base); return; }
-    (async () => {
-      const reg = await swReady();
+
+    // Reads what the phone says now. Also runs when the answer changes later: on Android the
+    // "allow?" prompt can close by itself, and the person allows it afterwards from the settings.
+    const check = async () => {
+      const base = baseState();
+      if (base !== 'check') { setState(base); return; }
+      if (Notification.permission !== 'granted') { setState('off'); return; }
+      if (running.current) return;
+      const sub = await limit(navigator.serviceWorker.ready, 10000)
+        .then((reg) => reg.pushManager.getSubscription()).catch(() => null);
       if (!alive) return;
-      if (!reg) { setState('unsupported'); return; }
-      const sub = await reg.pushManager.getSubscription();
+      if (sub) setState('on');
+      if (localStorage.getItem(OFF) === '1') { if (!sub) setState('off'); return; }
+      // Allowed, but this phone isn't connected (the last try broke off, or an iPhone dropped it):
+      // connect without asking again. A connected phone is only re-saved once a day.
+      const last = Number(localStorage.getItem(SYNCED) || 0);
+      if (!sub) turnOn();
+      else if (Date.now() - last > 864e5) connect().catch(() => {});
+    };
+    const recheck = () => { if (alive && document.visibilityState === 'visible') check().catch(() => {}); };
+    check().catch(() => alive && setState('unsupported'));
+    document.addEventListener('visibilitychange', recheck);
+    navigator.permissions?.query({ name: 'notifications' }).then((p) => {
       if (!alive) return;
-      if (sub && Notification.permission === 'granted') {
-        setState('on');
-        // Keep the server's copy current (subscriptions can be renewed by the browser), once a day.
-        const last = Number(localStorage.getItem(SYNCED) || 0);
-        if (Date.now() - last > 864e5) {
-          savePushSubscription(sub.toJSON()).then((r) => { if (r?.ok) localStorage.setItem(SYNCED, String(Date.now())); }).catch(() => {});
-        }
-      } else setState('off');
-    })().catch(() => alive && setState('unsupported'));
-    return () => { alive = false; };
-  }, [banner]);
+      status = p;
+      p.addEventListener?.('change', recheck);
+    }).catch(() => {});
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', recheck);
+      status?.removeEventListener?.('change', recheck);
+    };
+  }, [banner, turnOn]);
 
   async function enable() {
-    setBusy(true); setMsg('');
+    tapped.current = true;
+    setTried(true); setBusy(true); setAsking(true); setMsg('');
+    let perm;
     try {
       // iOS only shows the permission prompt when it's asked straight from a tap, so this goes first.
-      const perm = await Notification.requestPermission();
-      if (perm !== 'granted') { setState(perm === 'denied' ? 'denied' : 'off'); return; }
-      const reg = await swReady();
-      if (!reg) { setState('unsupported'); return; }
-      const opts = { userVisibleOnly: true, applicationServerKey: keyBytes(KEY) };
-      let sub = await reg.pushManager.getSubscription();
-      try {
-        sub = sub || await reg.pushManager.subscribe(opts);
-      } catch {
-        // An old subscription made with another key blocks a new one: drop it and try once more.
-        await sub?.unsubscribe().catch(() => {});
-        sub = await reg.pushManager.subscribe(opts);
-      }
-      const r = await savePushSubscription(sub.toJSON());
-      if (r?.error) { setMsg(r.error); return; }
-      localStorage.setItem(SYNCED, String(Date.now()));
-      setState('on');
-      if (banner) setMsg('מעולה. מעכשיו תקבל התראה כשמשבצים אותך.');
-    } catch {
-      setMsg('לא הצלחתי להפעיל. נסה שוב, או מתוך "אני".');
-    } finally { setBusy(false); }
+      perm = await Notification.requestPermission();
+    } catch { perm = Notification.permission; }
+    setAsking(false);
+    if (perm === 'granted') { await turnOn(); return; }
+    setBusy(false);
+    if (perm === 'denied') { setState('denied'); return; }
+    // 'default': the prompt closed with no answer. Chrome on Android (155+) shows a small one that
+    // goes away by itself, so without this message the tap looks like it did nothing.
+    setState('off');
+    setMsg('הטלפון עוד לא קיבל אישור. לחץ שוב על "הפעל התראות", ובהודעה הקטנה שהטלפון מקפיץ לחץ על אישור (Allow) לפני שהיא נעלמת.');
   }
 
   async function disable() {
@@ -100,6 +168,8 @@ export default function PushToggle({ banner = false }) {
         await sub.unsubscribe().catch(() => {});
       }
       localStorage.removeItem(SYNCED);
+      localStorage.removeItem(ENDPOINT);
+      localStorage.setItem(OFF, '1');
       setState('off');
     } catch (x) { setMsg(x.message); } finally { setBusy(false); }
   }
@@ -112,9 +182,15 @@ export default function PushToggle({ banner = false }) {
     } catch (x) { setMsg(x.message); } finally { setBusy(false); }
   }
 
+  const askingNote = 'הטלפון שואל עכשיו אם לאשר התראות. לחץ על אישור (Allow).';
+
   if (banner) {
-    if (msg && state === 'on') return <p className="small" style={{ color: 'var(--mint)' }} role="status">{msg}</p>;
-    if (hidden || state !== 'off') return null;
+    if (tried && state === 'on') return <p className="small" style={{ color: 'var(--mint)' }} role="status">מעולה. מעכשיו תקבל התראה כשמשבצים אותך.</p>;
+    if (tried && (state === 'denied' || state === 'unsupported')) {
+      return <div className="glass card" role="status"><p style={{ fontWeight: 500 }}>ההתראות עוד לא פעילות</p>{state === 'denied' ? <DeniedHelp /> : <UnsupportedHelp />}</div>;
+    }
+    // Reconnecting by itself (already allowed): nothing to ask.
+    if (hidden || state !== 'off' || (busy && !tried)) return null;
     return (
       <div className="glass card" role="region" aria-label="התראות">
         <p style={{ fontWeight: 500 }}>לקבל התראה כשמשבצים אותך לאירוע?</p>
@@ -122,6 +198,7 @@ export default function PushToggle({ banner = false }) {
           <button type="button" className="btn accent" style={{ flex: 1 }} onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>
           <button type="button" className="btn ghost" onClick={() => { localStorage.setItem(DISMISS, '1'); setHidden(true); }}>לא עכשיו</button>
         </div>
+        {asking && <p className="small muted" role="status">{askingNote}</p>}
         {msg && <p className="small warn" role="status">{msg}</p>}
       </div>
     );
@@ -137,8 +214,8 @@ export default function PushToggle({ banner = false }) {
           <b style={{ color: 'var(--text)' }}>באייפון</b> התראות עובדות רק מהאפליקציה שעל מסך הבית: בספארי לוחצים על כפתור השיתוף, "הוספה למסך הבית", ואז פותחים את Afgan S&amp;L משם ונכנסים שוב למסך הזה.
         </p>
       )}
-      {state === 'unsupported' && <p className="small muted">הדפדפן הזה לא תומך בהתראות. פתח את האפליקציה מהמסך הראשי של הטלפון (כרום באנדרואיד, ספארי באייפון).</p>}
-      {state === 'denied' && <p className="small muted">ההתראות חסומות לאפליקציה. פותחים את הגדרות הטלפון, נכנסים ל-Afgan S&amp;L (באנדרואיד: דרך כרום, הגדרות אתרים) ומאשרים התראות. אחר כך חוזרים לכאן.</p>}
+      {state === 'unsupported' && <UnsupportedHelp />}
+      {state === 'denied' && <DeniedHelp />}
       {state === 'off' && <button type="button" className="btn accent" onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>}
       {state === 'on' && (
         <>
@@ -149,6 +226,7 @@ export default function PushToggle({ banner = false }) {
           </div>
         </>
       )}
+      {asking && <p className="small muted" role="status">{askingNote}</p>}
       {msg && <p className="small muted" role="status">{msg}</p>}
     </section>
   );

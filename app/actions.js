@@ -134,7 +134,8 @@ export async function savePushSubscription(sub) {
   if (!isPushEndpoint(endpoint) || !B64URL.test(p256dh || '') || !B64URL.test(auth || '')) return { error: 'הטלפון החזיר מנוי לא תקין' };
   const { error } = await supabase.from('push_subscriptions')
     .upsert({ endpoint, user_id: user.id, p256dh, auth }, { onConflict: 'endpoint' });
-  return error ? { error: 'לא הצלחתי לשמור את המנוי' } : { ok: true };
+  // 42501: the row exists and belongs to someone else (two people used the app on one phone).
+  return error ? { error: 'לא הצלחתי לשמור את המנוי', taken: error.code === '42501' } : { ok: true };
 }
 
 export async function removePushSubscription(endpoint) {
