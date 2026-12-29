@@ -16,6 +16,7 @@ const missing = (n) => (n === 1 ? 'חסר 1' : `חסרים ${n}`);
 // Gear from the warehouse: open sound, light or video, open a type, tap plus.
 // A closed row says what was picked inside it, so closed = summary and open = picking.
 // The stage on top shows it all at a glance, and a tap on a part of it opens that part's list.
+// onAdded(row) = gear was added to the warehouse here; it may return how many to pick, otherwise one.
 // extra = { id, title, summary, body }: one more fold under the three (notes of a saved spec).
 function GearPicker({ inventory, qty, setQty, bookedBy = {}, onAdded, extra }) {
   const root = useRef(null);
@@ -113,7 +114,7 @@ function GearPicker({ inventory, qty, setQty, bookedBy = {}, onAdded, extra }) {
           <div className="gp-panel" data-panel={extra.id} id={`gp-${extra.id}`} hidden><div className="gp-fields">{extra.body}</div></div>
         </section>
       )}
-      {adding && createPortal(<AddGear manual into={adding} onClose={() => setAdding(null)} onAdded={(row) => { setAdding(null); onAdded?.(row); bump(row.id, 1); }} />, document.body)}
+      {adding && createPortal(<AddGear manual into={adding} onClose={() => setAdding(null)} onAdded={(row) => { setAdding(null); bump(row.id, onAdded?.(row) || 1); }} />, document.body)}
     </div>
   );
 }

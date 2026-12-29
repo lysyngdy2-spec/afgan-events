@@ -12,7 +12,11 @@ export default function PresetBuilder({ inventory: initialInventory, preset, the
   const router = useRouter();
   const [inventory, setInventory] = useState(initialInventory);
   // Stable, so the memoised gear list doesn't redraw on every keystroke in the name.
-  const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
+  // Gear this spec already asked for comes in with the number it asked for.
+  const onAdded = useCallback((row) => {
+    setInventory((inv) => [...inv, row]);
+    return preset?.items?.find((x) => key(x) === key(row))?.quantity;
+  }, [preset]);
   const [name, setName] = useState(preset?.name || '');
   const byKey = useMemo(() => new Map(initialInventory.map((i) => [key(i), i.id])), [initialInventory]);
   const [qty, setQty] = useState(() => Object.fromEntries((preset?.items || []).filter((x) => byKey.has(key(x))).map((x) => [byKey.get(key(x)), x.quantity])));
