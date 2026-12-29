@@ -3,9 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { savePushSubscription, removePushSubscription, testPush } from '@/app/actions';
 
 // Push notifications on this phone: "you were added to an event, waiting for your answer".
-// Full card on the "me" screen; `banner` is the small one-time ask on the home screen.
+// Full card on the "me" screen; `banner` is the small ask on the home screen, on every phone that isn't
+// connected yet, with what to do on that phone.
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-const DISMISS = 'afgan-push-later';
+const DISMISS = 'afgan-push-later';     // when "not now" was tapped; asked again after a week
+const LATER_MS = 7 * 864e5;
 const SYNCED = 'afgan-push-synced';
 const OFF = 'afgan-push-off';           // turned off by hand on this phone: don't turn it back on by itself
 const ENDPOINT = 'afgan-push-endpoint'; // the address the server has for this phone
@@ -74,17 +76,48 @@ async function connect() {
   localStorage.removeItem(OFF);
 }
 
-// loading | ios-install | unsupported | denied | off | on
+// Web push on iPhone exists from iOS 16.4, and only in an app opened from the home screen.
+function oldIOS() {
+  const v = navigator.userAgent.match(/OS (\d+)_(\d+)/);
+  return Boolean(v) && (Number(v[1]) < 16 || (Number(v[1]) === 16 && Number(v[2]) < 4));
+}
+
+// loading | ios-install | ios-old | unsupported | denied | off | on
 function baseState() {
   const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (isIOS() && oldIOS()) return 'ios-old';
   if (isIOS() && !isInstalled()) return 'ios-install';
+  if (!supported && isIOS()) return 'ios-old';
   if (!supported || !KEY) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
   return 'check';
 }
 
-const UnsupportedHelp = () => <p className="small muted">הדפדפן הזה לא תומך בהתראות. פתח את האפליקציה מהמסך הראשי של הטלפון (כרום באנדרואיד, ספארי באייפון).</p>;
-const DeniedHelp = () => <p className="small muted">ההתראות חסומות בטלפון הזה, ורק בהגדרות אפשר לפתוח אותן. <b style={{ color: 'var(--text)' }}>אנדרואיד:</b> לחיצה ארוכה על האייקון של Afgan S&amp;L, פרטי האפליקציה, התראות, ומפעילים. <b style={{ color: 'var(--text)' }}>אייפון:</b> הגדרות, התראות, Afgan S&amp;L, ומפעילים. אחר כך חוזרים לכאן וזה יתחבר לבד.</p>;
+const Step = ({ children }) => <b style={{ color: 'var(--text)' }}>{children}</b>;
+// Why this phone can't be connected with one tap, and what to do about it.
+function Help({ state }) {
+  if (state === 'ios-install') {
+    return (
+      <>
+        <p className="small muted">באייפון התראות עובדות רק מהאפליקציה שעל מסך הבית. עושים את זה פעם אחת:</p>
+        <ol className="small muted" style={{ paddingInlineStart: 20, display: 'grid', gap: 6 }}>
+          <li>לוחצים על <Step>שיתוף</Step> (ריבוע עם חץ למעלה). אם הוא לא מופיע, קודם על שלוש הנקודות.</li>
+          <li>בוחרים <Step>הוספה למסך הבית</Step> ואז <Step>הוסף</Step>. אם מופיע מתג Open as Web App, משאירים אותו פעיל.</li>
+          <li>פותחים את Afgan S&amp;L מהאייקון החדש ומתחברים.</li>
+          <li>לוחצים שם על <Step>הפעל התראות</Step> ומאשרים.</li>
+        </ol>
+      </>
+    );
+  }
+  if (state === 'ios-old') return <p className="small muted">באייפון התראות עובדות מגרסה iOS 16.4 ומעלה. מעדכנים ב<Step>הגדרות, כללי, עדכון תוכנה</Step>. אייפון שאין לו עדכון כזה לא יכול לקבל התראות מהאפליקציה, אבל חיבור ליומן (במסך הפרופיל) נותן תזכורות לכל אירוע.</p>;
+  if (state === 'denied') {
+    return isIOS()
+      ? <p className="small muted">ההתראות חסומות באייפון הזה. נכנסים ל<Step>הגדרות, התראות, Afgan S&amp;L</Step>, מפעילים וחוזרים לכאן. אם האפליקציה לא ברשימה, מוחקים אותה ממסך הבית ומוסיפים שוב.</p>
+      : <p className="small muted">ההתראות חסומות בטלפון הזה. לוחצים לחיצה ארוכה על האייקון של Afgan S&amp;L, ואז <Step>פרטי האפליקציה, התראות</Step>, מפעילים וחוזרים לכאן. אם נכנסים דרך הדפדפן: בכרום, <Step>הגדרות, הגדרות אתרים, התראות</Step>.</p>;
+  }
+  return <p className="small muted">הדפדפן הזה לא תומך בהתראות. באנדרואיד פותחים את האפליקציה ב<Step>כרום</Step>, ולא מתוך וואטסאפ או אפליקציה אחרת.</p>;
+}
+const HELP = ['ios-install', 'ios-old', 'denied', 'unsupported'];
 
 export default function PushToggle({ banner = false }) {
   const [state, setState] = useState('loading');
@@ -103,6 +136,12 @@ export default function PushToggle({ banner = false }) {
       try {
         await connect();
         setState('on');
+        // Prove it works: a real notification lands on this phone right away.
+        if (tapped.current) {
+          tapped.current = false;
+          const r = await testPush().catch(() => null);
+          setMsg(r?.ok ? 'שלחנו לך עכשיו התראת ניסיון. אם היא לא הופיעה תוך דקה, בדוק שהטלפון לא על "נא לא להפריע".' : 'הטלפון מחובר, אבל התראת הניסיון לא יצאה. נסה "שלח לי התראת בדיקה" במסך הפרופיל.');
+        }
       } catch (x) {
         setState('off');
         // Only after a tap: reconnecting by itself fails quietly and is tried again next time.
@@ -115,7 +154,7 @@ export default function PushToggle({ banner = false }) {
 
   useEffect(() => {
     let alive = true, status = null;
-    if (banner) setHidden(localStorage.getItem(DISMISS) === '1');
+    if (banner) setHidden(localStorage.getItem(OFF) === '1' || Date.now() - Number(localStorage.getItem(DISMISS) || 0) < LATER_MS);
 
     // Reads what the phone says now. Also runs when the answer changes later: on Android the
     // "allow?" prompt can close by itself, and the person allows it afterwards from the settings.
@@ -198,19 +237,25 @@ export default function PushToggle({ banner = false }) {
   const askingNote = 'הטלפון שואל עכשיו אם לאשר התראות. לחץ על אישור (Allow).';
 
   if (banner) {
-    if (tried && state === 'on') return <p className="small" style={{ color: 'var(--mint)' }} role="status">מעולה. מעכשיו תקבל התראה כשמשבצים אותך.</p>;
-    if (tried && (state === 'denied' || state === 'unsupported')) {
-      return <div className="glass card" role="status"><p style={{ fontWeight: 500 }}>ההתראות עוד לא פעילות</p>{state === 'denied' ? <DeniedHelp /> : <UnsupportedHelp />}</div>;
-    }
+    if (tried && state === 'on') return <p className="small" style={{ color: 'var(--mint)' }} role="status">מעולה, ההתראות פעילות. {msg}</p>;
+    const help = HELP.includes(state);
     // Reconnecting by itself (already allowed): nothing to ask.
-    if (hidden || state !== 'off' || (busy && !tried)) return null;
+    if ((hidden && !tried) || (state !== 'off' && !help) || (busy && !tried)) return null;
+    const later = () => { localStorage.setItem(DISMISS, String(Date.now())); setHidden(true); setTried(false); };
     return (
       <div className="glass card" role="region" aria-label="התראות">
         <p style={{ fontWeight: 500 }}>לקבל התראה כשמשבצים אותך לאירוע?</p>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn accent" style={{ flex: 1 }} onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>
-          <button type="button" className="btn ghost" onClick={() => { localStorage.setItem(DISMISS, '1'); setHidden(true); }}>לא עכשיו</button>
-        </div>
+        {help ? (
+          <>
+            <div role="status"><Help state={state} /></div>
+            <button type="button" className="btn ghost" onClick={later}>לא עכשיו</button>
+          </>
+        ) : (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn accent" style={{ flex: 1 }} onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>
+            <button type="button" className="btn ghost" onClick={later}>לא עכשיו</button>
+          </div>
+        )}
         {asking && <p className="small muted" role="status">{askingNote}</p>}
         {msg && <p className="small warn" role="status">{msg}</p>}
       </div>
@@ -222,13 +267,7 @@ export default function PushToggle({ banner = false }) {
       <h2 style={{ fontSize: 18 }}>התראות לטלפון</h2>
       <p className="small muted">כשמשבצים אותך לאירוע חדש תקבל הודעה, למשל: "אלישי, חתונה בתאריך 12.12 ממתין לאישורך." לוחצים עליה ומגיעים ישר לאישור.</p>
       {state === 'loading' && <p className="small muted">בודק…</p>}
-      {state === 'ios-install' && (
-        <p className="small muted">
-          <b style={{ color: 'var(--text)' }}>באייפון</b> התראות עובדות רק מהאפליקציה שעל מסך הבית: בספארי לוחצים על כפתור השיתוף, "הוספה למסך הבית", ואז פותחים את Afgan S&amp;L משם ונכנסים שוב למסך הזה.
-        </p>
-      )}
-      {state === 'unsupported' && <UnsupportedHelp />}
-      {state === 'denied' && <DeniedHelp />}
+      {HELP.includes(state) && <Help state={state} />}
       {state === 'off' && <button type="button" className="btn accent" onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>}
       {state === 'on' && (
         <>

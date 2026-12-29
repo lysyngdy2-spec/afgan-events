@@ -13,7 +13,7 @@ const SLOW_MS = 350;
 const MAX_AGE_MS = 3 * 864e5;
 // A page load that hasn't started after this long shows the "try again" page instead of nothing.
 const GIVE_UP_MS = 15000;
-const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/money', '/team', '/inventory'];
+const PAGE_PATHS = ['/', '/events', '/me', '/manage', '/hours', '/hours/team', '/team', '/inventory'];
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => {
