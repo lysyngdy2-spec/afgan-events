@@ -8,11 +8,12 @@ const I = {
   home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
   events: <><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
   manage: <><rect x="3" y="3" width="7" height="7" rx="2" /><rect x="14" y="3" width="7" height="7" rx="2" /><rect x="3" y="14" width="7" height="7" rx="2" /><rect x="14" y="14" width="7" height="7" rx="2" /></>,
+  hours: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>,
   me: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
 };
 
 const useIsoLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
-const keyOf = (path) => (path === '/' ? 'home' : path.startsWith('/events') ? 'events' : path.startsWith('/me') ? 'me' : 'manage');
+const keyOf = (path, isAdmin) => (path === '/' ? 'home' : path.startsWith('/events') ? 'events' : path.startsWith('/me') ? 'me' : path.startsWith('/hours') && !isAdmin ? 'hours' : 'manage');
 
 // Liquid-glass tab bar. Tap a tab, or press anywhere on the bar and slide: the lens lifts,
 // follows the finger, magnifies the tab under it and springs onto the one you release on.
@@ -43,10 +44,10 @@ export default function Nav({ isAdmin }) {
   const items = [
     ['/', 'home', 'בית'],
     ['/events', 'events', 'אירועים'],
-    ...(isAdmin ? [['/manage', 'manage', 'ניהול']] : []),
+    isAdmin ? ['/manage', 'manage', 'ניהול'] : ['/hours', 'hours', 'שעות'],
     ['/me', 'me', 'פרופיל'],
   ];
-  const key = keyOf(path);
+  const key = keyOf(path, isAdmin);
   const active = Math.max(0, items.findIndex((i) => i[1] === key));
   // A pending move only counts on the screen it was made from.
   const shown = pending && pending.from === path ? pending.i : active;

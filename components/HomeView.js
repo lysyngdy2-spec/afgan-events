@@ -2,7 +2,8 @@ import Link from 'next/link';
 import FreshLink from '@/components/FreshLink';
 import AnswerButtons from '@/components/AnswerButtons';
 import PushToggle from '@/components/PushToggle';
-import { hm, shekel, dayName, shortDate, dayCount, initial, wazeUrl } from '@/lib/format';
+import { hm, dayName, shortDate, dayCount, initial, wazeUrl } from '@/lib/format';
+import { hoursText } from '@/lib/hours';
 
 const Plus = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
 const ListIco = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>;
@@ -38,7 +39,7 @@ const statusDot = (e, me) => {
   return st === 'confirmed' ? 'var(--mint)' : st === 'pending' ? 'var(--amber)' : '#C9CCC9';
 };
 
-export default function HomeView({ me, events, money, now = new Date() }) {
+export default function HomeView({ me, events, hours, now = new Date() }) {
   const mine = me.canEdit ? events : events.filter((e) => e.event_staff.some((s) => s.user_id === me.user.id));
   const myStatus = (e) => e.event_staff.find((s) => s.user_id === me.user.id)?.status;
   const next = me.canEdit ? events[0] : mine.find((e) => myStatus(e) !== 'declined');
@@ -137,13 +138,12 @@ export default function HomeView({ me, events, money, now = new Date() }) {
           <Link href="/me" className="icon-btn" aria-label="חיבור ליומן בטלפון"><CalIco /></Link>
         </div>
 
-        {money && (
+        {hours && (
           <>
             <h3>החודש</h3>
-            <Link href="/money" className="stats" aria-label="לכל הכספים">
-              <div><p>נכנס</p><b><bdi>{shekel(money.income)}</bdi></b></div>
-              <div><p>פתוח לגבייה</p><b><bdi>{shekel(money.open)}</bdi></b></div>
-              <div><p>רווח</p><b style={{ color: money.profit >= 0 ? 'var(--ink-pos)' : 'var(--ink-neg)' }}><bdi>{shekel(money.profit)}</bdi></b></div>
+            <Link href="/hours/team" className="srow">
+              <span className="t"><b>שעות עבודה של הצוות</b><span>{now.toLocaleDateString('he-IL', { month: 'long', year: 'numeric', timeZone: 'Asia/Jerusalem' })}</span></span>
+              <span className="end">{hoursText(Object.values(hours).reduce((t, h) => t + h.minutes, 0))}</span>
             </Link>
           </>
         )}

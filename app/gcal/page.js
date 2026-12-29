@@ -4,12 +4,15 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { calendarPayload, setGoogleEventId } from '@/app/actions';
 import { readAnswer, syncEvent } from '@/lib/gcal';
+import { readSheetsAnswer } from '@/lib/gsheets';
 
 export default function GcalReturn() {
   const router = useRouter();
   const [msg, setMsg] = useState('שולח ליומן גוגל…');
   useEffect(() => {
     (async () => {
+      const back = readSheetsAnswer();
+      if (back) { setMsg('מכין קובץ…'); return router.replace(back); }
       const { token, eventId } = readAnswer();
       if (!eventId) return router.replace('/events');
       const payload = token ? await calendarPayload(eventId).catch(() => null) : null;

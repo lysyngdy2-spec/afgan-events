@@ -38,6 +38,8 @@ export default function AppRuntime() {
   useEffect(() => {
     if (path !== '/login' && path !== '/no-access') return;
     try { caches.delete('pages-v1'); } catch {}
+    // The next person to sign in on this phone gets it connected to their own notifications.
+    try { localStorage.removeItem('afgan-push-synced'); } catch {}
   }, [path]);
   // iOS Safari only paints :active (the press-down feedback on every button) when the
   // page listens for touches. One passive listener turns it on everywhere.
