@@ -25,6 +25,12 @@ Each worker logs from/to per event (`work_hours`, migration 016). The admin sees
 and exports it as a Google Sheet in his own Drive (scope `drive.file`; needs the Google Sheets API enabled in the same Google Cloud project).
 On the 30th a pg_cron job calls `POST /api/hours-report` with a one-time token and the admins get a push.
 
+## Reminder to leave
+
+Every 5 minutes a pg_cron job (migration 018) looks for events whose setup time, or start time when there is no setup, is two and a half hours away or less,
+and calls `POST /api/departure-reminder` with a one-time token. Everyone on the crew who hasn't declined and has notifications on gets one push.
+The lead time is `lead` in `queue_departure_reminders()`. A new `/api` route the database calls must also be listed in the `middleware.js` matcher, or it gets a 401.
+
 ## Claude connector (`/api/mcp`)
 
 A remote MCP server, so anyone on the team can tell their own Claude (app, web or Duet) "there's an event on Thursday" and it lands here.

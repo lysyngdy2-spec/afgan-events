@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { savePushSubscription, removePushSubscription, testPush } from '@/app/actions';
 
-// Push notifications on this phone: "you were added to an event, waiting for your answer".
+// Push notifications on this phone: "you were added to an event, waiting for your answer", and a
+// reminder to leave two and a half hours before it.
 // Full card on the "me" screen; `banner` is the small ask on the home screen, on every phone that isn't
 // connected yet, with what to do on that phone.
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -244,7 +245,7 @@ export default function PushToggle({ banner = false }) {
     const later = () => { localStorage.setItem(DISMISS, String(Date.now())); setHidden(true); setTried(false); };
     return (
       <div className="glass card" role="region" aria-label="התראות">
-        <p style={{ fontWeight: 500 }}>לקבל התראה כשמשבצים אותך לאירוע?</p>
+        <p style={{ fontWeight: 500 }}>לקבל התראה כשמשבצים אותך, ותזכורת לצאת לאירוע?</p>
         {help ? (
           <>
             <div role="status"><Help state={state} /></div>
@@ -265,7 +266,7 @@ export default function PushToggle({ banner = false }) {
   return (
     <section className="glass card" aria-label="התראות">
       <h2 style={{ fontSize: 18 }}>התראות לטלפון</h2>
-      <p className="small muted">כשמשבצים אותך לאירוע חדש תקבל הודעה, למשל: "אלישי, חתונה בתאריך 12.12 ממתין לאישורך." לוחצים עליה ומגיעים ישר לאישור.</p>
+      <p className="small muted">כשמשבצים אותך לאירוע חדש תקבל הודעה, למשל: "אלישי, חתונה בתאריך 12.12 ממתין לאישורך." לוחצים עליה ומגיעים ישר לאישור. שעתיים וחצי לפני ההקמה תקבל גם תזכורת לצאת.</p>
       {state === 'loading' && <p className="small muted">בודק…</p>}
       {HELP.includes(state) && <Help state={state} />}
       {state === 'off' && <button type="button" className="btn accent" onClick={enable} disabled={busy}>{busy ? 'רגע…' : 'הפעל התראות'}</button>}
