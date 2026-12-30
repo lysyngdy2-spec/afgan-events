@@ -188,7 +188,8 @@ export default function EventForm({ initial, members, inventory: initialInventor
 
       {!specTop && specPart}
 
-      {isAdmin && (
+      {/* Not on a new event, copies included: money is filled in later, from the edit screen. */}
+      {isAdmin && f.id && (
         <section className="glass card">
           <div className="row"><h2 style={{ fontSize: 16 }}>כסף</h2><span className="small muted">רק אתה רואה</span></div>
           <div className="grid2">
