@@ -1,22 +1,15 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState } from 'react';
+import ClaudeTour, { Ask, En, FIRST, KEEP, Talk } from './ClaudeTour';
 import Stack, { useOpen } from './Stack';
+import { useCopy } from './useCopy';
 import './claude-guide.css';
 
-// How to connect Claude, one step at a time, with a drawing of what to press there.
-// The step is kept while the person is away in Claude's tab. Once Claude is connected the page
-// notices by itself when they come back.
-const KEEP = 'afgan-claude-step';
-const FIRST = 'מה האירועים הקרובים באפליקציה של אפגן?';
-const En = ({ children }) => <b dir="ltr" className="cg-en">{children}</b>;
-
-const STEPS = [
-  { title: 'מעתיקים את הכתובת', text: 'זו הכתובת של האפליקציה. עוד רגע מדביקים אותה בקלוד.', Scene: Address },
-  { title: 'מוסיפים חיבור בקלוד', text: <>פותחים את קלוד, לוחצים <En>Add</En> ואז <En>Add custom connector</En>.</>, Scene: Add },
-  { title: 'מדביקים את הכתובת', text: <>מדביקים, לוחצים <En>Continue</En> ואז <En>Add</En>. את שאר השדות משאירים כמו שהם.</>, Scene: Paste },
-  { title: 'מתחברים ומאשרים', text: <>לוחצים <En>Connect</En>, נכנסים עם הגוגל של האפליקציה ולוחצים "חבר את קלוד". אם הכניסה נפתחה לבד, ממשיכים ממנה.</>, Scene: Connect },
-];
+// The Claude screen. Someone who isn't connected gets the moving tour (ClaudeTour) right away; closing it
+// leaves this page, to start again from. The step is kept while they are away in Claude's tab, and once
+// Claude is connected the page notices by itself when they come back.
+const CLOSED = 'afgan-claude-closed';
 
 const HELP = [
   [<>אין לי <En>Add custom connector</En></>, 'בחשבון קלוד של צוות או חברה רק הבעלים יכול להוסיף חיבור. בחשבון חינמי אפשר חיבור אחד כזה.'],
@@ -26,27 +19,22 @@ const HELP = [
   ['קלוד מבקש אישור', 'זה תקין. קוראים מה הוא עומד לעשות, ואם זה נכון מאשרים.'],
 ];
 
-function useCopy() {
-  const [said, setSaid] = useState('');
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = async (text) => {
-    let done = true;
-    try { await navigator.clipboard.writeText(text); } catch { done = false; }
-    setSaid(done ? 'הועתק' : 'לא הועתק, מסמנים ומעתיקים ידנית');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setSaid(''), 2500);
-    return done;
-  };
-  return [said, copy];
-}
-
-export default function ClaudeGuide({ address, connected, examples, disconnect }) {
+export default function ClaudeGuide({ address, connected, canEdit, examples, disconnect }) {
   const router = useRouter();
   const piles = useOpen('claude');
+  const [said, copy] = useCopy();
+  const [tour, setTour] = useState(null); // the step it opens on, or null when closed
   // The next time Claude is connected, "disconnect" should not be standing open.
   const close = piles[1];
   useEffect(() => { if (!connected) close(null); }, [connected]); // eslint-disable-line
+  useEffect(() => {
+    if (connected) return;
+    try {
+      // Someone new gets the app's own tour first, never two at once.
+      const met = Object.keys(localStorage).some((k) => k.startsWith('afgan-tour-v1:'));
+      if (met && !sessionStorage.getItem(CLOSED)) setTour(kept());
+    } catch {}
+  }, []); // eslint-disable-line
   // Back from Claude's tab: see whether the connection is there now.
   useEffect(() => {
     if (connected) { try { sessionStorage.removeItem(KEEP); } catch {} return; }
@@ -56,9 +44,28 @@ export default function ClaudeGuide({ address, connected, examples, disconnect }
     return () => { document.removeEventListener('visibilitychange', back); window.removeEventListener('focus', back); };
   }, [connected, router]);
 
+  const open = () => setTour(connected ? 0 : kept());
+  const shut = () => { try { sessionStorage.setItem(CLOSED, '1'); } catch {} setTour(null); };
+  const Scene = canEdit ? Talk : Ask;
   return (
     <>
-      {connected ? <Done /> : <Steps address={address} />}
+      {connected ? (
+        <section className="glass card cg">
+          <div className="row"><h2>קלוד מחובר</h2><span className="dot" style={{ background: 'var(--mint)' }} /></div>
+          <p className="muted">פותחים שיחה חדשה בקלוד, במחשב או בטלפון, ושואלים:</p>
+          <p className="cg-ask">{FIRST}</p>
+          <button type="button" className="btn accent full" aria-live="polite" onClick={() => copy(FIRST)}>{said || 'העתק את השאלה'}</button>
+          <a className="btn ghost full" href="https://claude.ai/new" target="_blank" rel="noopener">פתח שיחה בקלוד</a>
+          <button type="button" className="btn ghost full" onClick={open}>ההדרכה לחיבור</button>
+        </section>
+      ) : (
+        <section className="glass card cg">
+          <div className="tour-scene" aria-hidden="true">{tour === null && <Scene />}</div>
+          <h2>מחברים פעם אחת, מהמחשב</h2>
+          <p className="muted">אחר כך זה עובד גם בקלוד בטלפון.</p>
+          <button type="button" className="btn accent full" onClick={open}>הראה לי איך</button>
+        </section>
+      )}
       <div className="piles">
         <Stack id="say" state={piles} title="מה אפשר להגיד לו" sub="דוגמאות למשפטים">
           <ul className="r-text cg-list">{examples.map((x) => <li key={x}>"{x}"</li>)}</ul>
@@ -72,118 +79,11 @@ export default function ClaudeGuide({ address, connected, examples, disconnect }
           </Stack>
         )}
       </div>
+      {tour !== null && <ClaudeTour address={address} connected={connected} canEdit={canEdit} start={tour} onClose={shut} />}
     </>
   );
 }
 
-function Steps({ address }) {
-  const router = useRouter();
-  const [i, setI] = useState(0);
-  const [dir, setDir] = useState(1);
-  const [did, setDid] = useState({});
-  const [said, copy] = useCopy();
-  const [checking, check] = useTransition();
-  const [missing, setMissing] = useState(false);
-  const [failed, setFailed] = useState(false); // then the address is shown, to copy by hand
-  useEffect(() => { try { setI(Math.min(STEPS.length - 1, Math.max(0, Number(sessionStorage.getItem(KEEP)) || 0))); } catch {} }, []);
-  const go = (d) => {
-    const to = Math.max(0, Math.min(STEPS.length - 1, i + d));
-    setDir(d); setI(to); setMissing(false);
-    try { sessionStorage.setItem(KEEP, String(to)); } catch {}
-  };
-  const mark = () => setDid((x) => ({ ...x, [i]: true }));
-  const S = STEPS[i];
-  const last = i === STEPS.length - 1;
-  // Until the step's own button was pressed it is the bright one, and then "next" is.
-  const todo = i < 2 && !did[i];
-  return (
-    <>
-      <Phone />
-      <section className="glass card cg" aria-label="איך מחברים">
-        <div className="tour-dots" aria-hidden="true">{STEPS.map((_, j) => <span key={j} className={j === i ? 'on' : j < i ? 'past' : ''} />)}</div>
-        <div key={i} className={`cg-body ${dir > 0 ? 'fwd' : 'back'}`}>
-          <div className="tour-scene cg-scene" aria-hidden="true"><S.Scene address={address} /></div>
-          <h2>{S.title}</h2>
-          <p className="muted">{S.text}</p>
-        </div>
-        <p className="sr-only" aria-live="polite">שלב {i + 1} מתוך {STEPS.length}</p>
-        {i === 0 && (
-          <>
-            {failed && <code dir="ltr" className="cg-address">{address}</code>}
-            <button type="button" className={`btn full ${todo ? 'accent' : 'ghost'}`} aria-live="polite" onClick={async () => { const done = await copy(address); setFailed(!done); if (done) mark(); }}>{said || 'העתק כתובת'}</button>
-          </>
-        )}
-        {i === 1 && <a className={`btn full ${todo ? 'accent' : 'ghost'}`} href="https://claude.ai/customize/connectors" target="_blank" rel="noopener" onClick={mark}>פתח את קלוד</a>}
-        {i === 2 && <button type="button" className="btn ghost full" aria-live="polite" onClick={() => copy(address)}>{said || 'העתק שוב את הכתובת'}</button>}
-        {missing && !checking && <p className="small warn" role="status">עוד לא רואים חיבור. בקלוד לוחצים <En>Connect</En> ומאשרים, ואז חוזרים לכאן.</p>}
-        <div className="row cg-move">
-          {i > 0 && <button type="button" className="btn ghost" onClick={() => go(-1)}>הקודם</button>}
-          {last
-            ? <button type="button" className="btn accent" disabled={checking} onClick={() => check(() => { setMissing(true); router.refresh(); })}>{checking ? 'בודק' : 'סיימתי, תבדוק'}</button>
-            : <button type="button" className={`btn ${todo ? 'ghost' : 'accent'}`} onClick={() => go(1)}>הבא</button>}
-        </div>
-      </section>
-    </>
-  );
-}
-
-// Claude's own guide names the web and the computer app as the way to add a connector.
-function Phone() {
-  const [said, copy] = useCopy();
-  const send = async () => {
-    const url = `${window.location.origin}/claude`;
-    if (navigator.share) {
-      try { await navigator.share({ title: 'חיבור לקלוד', url }); return; } catch (x) { if (x?.name === 'AbortError') return; }
-    }
-    copy(url);
-  };
-  return (
-    <section className="cg-pc">
-      <p>מחברים פעם אחת, מהמחשב. אחר כך זה עובד גם בקלוד בטלפון.</p>
-      <button type="button" className="btn ghost" aria-live="polite" onClick={send}>{said || 'שלח את הקישור למחשב'}</button>
-    </section>
-  );
-}
-
-function Done() {
-  const [said, copy] = useCopy();
-  return (
-    <section className="glass card cg">
-      <div className="row"><h2>קלוד מחובר</h2><span className="dot" style={{ background: 'var(--mint)' }} /></div>
-      <p className="muted">פותחים שיחה חדשה בקלוד, במחשב או בטלפון, ושואלים:</p>
-      <p className="cg-ask">{FIRST}</p>
-      <button type="button" className="btn accent full" aria-live="polite" onClick={() => copy(FIRST)}>{said || 'העתק את השאלה'}</button>
-      <a className="btn ghost full" href="https://claude.ai/new" target="_blank" rel="noopener">פתח שיחה בקלוד</a>
-    </section>
-  );
-}
-
-// ---- drawings. Plain boxes with the exact words that appear in Claude, not a copy of its look.
-function Address({ address }) {
-  return <div className="cg-mock"><span className="cg-field" dir="ltr">{address.replace(/^https?:\/\//, '')}</span><span className="cg-btn hit">העתק</span></div>;
-}
-function Add() {
-  return (
-    <div className="cg-mock" dir="ltr">
-      <div className="row"><b>Connectors</b><span className="cg-btn hit one">+ Add</span></div>
-      <div className="cg-menu"><i /><span className="hit two">Add custom connector</span></div>
-    </div>
-  );
-}
-function Paste({ address }) {
-  return (
-    <div className="cg-mock" dir="ltr">
-      <b>Add custom connector</b>
-      <span className="cg-field typed">{address.replace(/^https?:\/\//, '')}</span>
-      <div className="cg-pair"><span className="cg-btn hit one">Continue</span><span className="cg-btn hit two">Add</span></div>
-    </div>
-  );
-}
-function Connect() {
-  return (
-    <div className="cg-mock">
-      <div className="row" dir="ltr"><b>Afgan S&amp;L</b><span className="cg-btn hit one">Connect</span></div>
-      <div className="cg-ok"><span>לחבר את קלוד?</span><span className="cg-btn yellow hit two">חבר את קלוד</span></div>
-    </div>
-  );
+function kept() {
+  try { return Math.max(0, Number(sessionStorage.getItem(KEEP)) || 0); } catch { return 0; }
 }

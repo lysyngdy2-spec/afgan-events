@@ -29,7 +29,7 @@ export default async function Claude() {
       <div className="head"><Link href="/me" className="round" aria-label="חזרה לפרופיל"><Ico name="back" /></Link><h1>חיבור לקלוד</h1></div>
       {error
         ? <p className="glass card" role="status">לא הצלחנו לבדוק את החיבור לקלוד. נסה שוב עוד רגע.</p>
-        : <ClaudeGuide address={address} connected={grants?.length > 0} examples={examples} disconnect={disconnect} />}
+        : <ClaudeGuide address={address} connected={grants?.length > 0} canEdit={canEdit} examples={examples} disconnect={disconnect} />}
     </main>
   );
 }

@@ -1,37 +1,10 @@
-/* Connecting Claude, step by step */
+/* The Claude screen */
 .cg{gap:14px;padding:18px}
 .cg h2{font-size:22px;font-weight:700;line-height:1.25}
-.cg-body{display:flex;flex-direction:column;gap:8px}
-.cg-body .muted{font-size:16px;line-height:1.55;min-height:3.1em}
-.cg-body.fwd{animation:inL .3s var(--out) both}
-.cg-body.back{animation:inR .3s var(--out) both}
 .cg-en{color:var(--text);unicode-bidi:isolate;font-weight:600;white-space:nowrap}
-.cg-scene{height:164px;margin-bottom:4px}
 .cg-address{padding:14px;border-radius:14px;background:var(--surface-2);font-size:14px;overflow-wrap:anywhere;text-align:left;user-select:all;-webkit-user-select:all}
-.cg-move .btn{flex:1}
 .cg-ask{font-size:19px;font-weight:600;line-height:1.4;padding:14px 16px;border-radius:18px;background:var(--surface-2)}
 .cg-list{margin:0;list-style:none;display:grid;gap:12px}
 .cg-help{margin:0;display:grid;gap:16px}
 .cg-help dt{font-weight:600}
 .cg-help dd{margin:2px 0 0;color:var(--muted)}
-.cg-pc{display:flex;flex-direction:column;gap:12px}
-.cg-pc p{color:var(--muted);line-height:1.5}
-/* The link is for getting from the phone to the computer. */
-.cg-pc .btn{display:none}
-@media (pointer:coarse) and (max-width:700px){.cg-pc .btn{display:inline-flex}}
-
-/* The drawings */
-.cg-mock{width:88%;display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:18px;background:var(--surface-2);font-size:14px}
-.cg-field{padding:10px 12px;border-radius:10px;background:var(--bg);color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cg-btn{padding:8px 14px;border-radius:10px;background:var(--text);color:var(--ink);font-weight:600;text-align:center}
-.cg-btn.yellow{background:var(--amber);color:var(--amber-ink)}
-.cg-menu{align-self:flex-end;display:flex;flex-direction:column;border-radius:12px;background:var(--bg);padding:4px}
-.cg-menu span{padding:9px 12px;border-radius:9px}
-.cg-menu i{height:8px;width:55%;margin:12px;border-radius:4px;background:var(--surface-2)}
-.cg-pair{display:flex;justify-content:flex-end;gap:8px}
-.cg-ok{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border-radius:12px;background:var(--bg)}
-/* What to press, in order: the first ring, then the second. */
-.hit{outline:3px solid transparent;outline-offset:2px;animation:cg-hit 3.6s ease-in-out infinite}
-.hit.two{animation-delay:1.4s}
-@keyframes cg-hit{0%,8%,46%,100%{outline-color:transparent}16%,36%{outline-color:var(--amber)}}
-@media (prefers-reduced-motion:reduce){.hit{outline-color:var(--amber)}}
