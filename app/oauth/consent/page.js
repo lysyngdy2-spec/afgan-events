@@ -64,7 +64,7 @@ export default async function Consent({ searchParams }) {
       <section className="glass card">
         <p>קלוד יוכל, בשמך (<b>{profile.name}</b>):</p>
         <ul style={{ margin: 0, paddingInlineStart: 20, display: 'grid', gap: 6 }}>{can.map((c) => <li key={c}>{c}</li>)}</ul>
-        <p className="small muted">{canEdit ? 'לפני התראה לצוות או ביטול אירוע הוא יראה לך סיכום ויבקש אישור. ' : ''}מחירים ותשלומים לא מוצגים לו.</p>
+        <p className="small muted">{canEdit ? 'צוות שתשבץ דרכו מקבל התראה מיד. לפני ביטול אירוע הוא יראה לך סיכום ויבקש אישור. ' : ''}מחירים ותשלומים לא מוצגים לו.</p>
       </section>
       <Answer id={id} answer="yes" className="btn accent full">חבר את קלוד</Answer>
       <Answer id={id} answer="no" className="btn ghost full">לא עכשיו</Answer>
