@@ -21,17 +21,13 @@ export default function AnswerButtons({ eventId, status }) {
   };
   const label = (s, text) => (busy && sending === s ? 'שולח…' : text);
   const problem = err && <p className="warn small" role="alert">{err}</p>;
-  if (status === 'confirmed') return (
-    <>
-      <span className="small" style={{ color: 'var(--green)' }}>אישרת · <button disabled={busy} onClick={() => answer('declined')} style={{ background: 'none', border: 0, color: 'var(--muted)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 8, minHeight: 44 }}>{label('declined', 'לא אוכל להגיע')}</button></span>
-      {problem}
-    </>
-  );
+  const no = <button type="button" className={status === 'confirmed' ? 'answer-undo' : 'act'} disabled={busy} onClick={() => answer('declined')}>{label('declined', status === 'confirmed' ? 'לא אוכל להגיע' : 'לא יכול')}</button>;
   return (
     <>
-      <div className="grid2">
-        <button className="btn light" disabled={busy} onClick={() => answer('confirmed')}>{label('confirmed', 'מאשר')}</button>
-        <button className="btn ghost" disabled={busy} onClick={() => answer('declined')}>{label('declined', status === 'declined' ? 'סירבת' : 'לא יכול')}</button>
+      <div className="answer">
+        <span className={status === 'confirmed' ? 'yes' : undefined}>{status === 'confirmed' ? '✓ אישרת הגעה' : status === 'declined' ? 'אמרת שלא תגיע' : 'מגיע לאירוע?'}</span>
+        {status !== 'confirmed' && <button type="button" className="act yes" disabled={busy} onClick={() => answer('confirmed')}>{label('confirmed', status === 'declined' ? 'בעצם מגיע' : 'מאשר')}</button>}
+        {status !== 'declined' && no}
       </div>
       {problem}
     </>

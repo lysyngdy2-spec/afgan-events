@@ -1,6 +1,6 @@
 /* A pile of cards folded into its top one, like a notification group on the iPhone. */
 .piles{display:flex;flex-direction:column;gap:14px}
-.pile{position:relative;overflow-anchor:none;--spring-out:cubic-bezier(.24,1.12,.36,1)}
+.pile{position:relative;isolation:isolate;overflow-anchor:none;--spring-out:cubic-bezier(.24,1.12,.36,1)}
 /* The same spring as a real curve, where the browser has linear() (iOS 17.2 and later). */
 @supports (transition-timing-function:linear(0,1)){.pile{--spring-out:linear(0,.0249,.0877,.1741,.2723,.3738,.4727,.5649,.648,.7208,.7831,.8353,.8781,.9126,.94,.9614,.9778,.9902,.9992,1.0057,1.0101,1.0129,1.0146,1.0153,1.0154,1.0151,1.0144,1.0135,1.0125,1.0114,1.0103,1.0092,1.0081,1.0071,1.0062,1.0053,1.0046,1.0039,1.0033,1.0027,1)}}
 .pile-top{position:relative;margin:0;font:inherit}
@@ -74,9 +74,35 @@ a.r:active,button.r:active:not(:disabled){background:rgba(255,255,255,.05)}
 .two{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .two .btn{min-width:0;padding:0 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .two .btn>span{overflow:hidden;text-overflow:ellipsis}
-.times{display:grid;grid-template-columns:repeat(3,1fr);margin:0}
-.times dt{font-size:14px;color:var(--muted)}
-.times dd{margin:0;font-size:24px;font-weight:700}
+
+/* An event's hours: one strip of glass that stays on top while the page slides under it.
+   Dark enough behind the text for a white button passing below (brightness). */
+.hours-glass{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:8;height:68px;margin:0;padding:4px;border-radius:34px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  background:rgba(58,68,72,.42);backdrop-filter:blur(20px) saturate(180%) brightness(.72);-webkit-backdrop-filter:blur(20px) saturate(180%) brightness(.72);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),inset 0 1px 0 rgba(255,255,255,.2)}
+.hours-glass>div{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#D3D8DB}
+.hours-glass dt{font-size:13px;line-height:1.3}
+.hours-glass dd{margin:0;font-size:20px;line-height:1.2;font-weight:500;font-variant-numeric:tabular-nums}
+.hours-glass .on{color:var(--text)}
+.hours-glass .on dd{font-weight:700}
+.hours-lens{position:absolute;top:4px;bottom:4px;inset-inline-start:4px;width:calc((100% - 8px)/3);border-radius:30px;background:rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.16);transition:transform .48s var(--spring)}
+
+/* Small buttons, as wide as their words */
+.acts,.answer{display:flex;align-items:center;gap:8px}
+.act{height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--surface-2);color:var(--text);font:inherit;font-size:15px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:0;white-space:nowrap;cursor:pointer;transition:transform .12s ease-out,opacity .12s}
+.act>svg{flex-shrink:0;color:var(--muted)}
+.act>span{overflow:hidden;text-overflow:ellipsis}
+.act.yes{background:var(--text);color:var(--ink);font-weight:600}
+.act:active{transform:scale(.96)}
+.act:disabled{opacity:.5}
+.acts .act{flex:0 1 auto}
+.acts .act:first-child:not(:last-child){flex-shrink:0}
+.acts-who{min-width:0;padding-inline-start:6px;font-size:15px;color:var(--muted);overflow-wrap:anywhere}
+.answer{min-height:44px}
+.answer>span{flex:1;min-width:0;font-size:16px;font-weight:500}
+.answer>span.yes{color:var(--mint)}
+.answer .act{flex-shrink:0}
+.answer-undo{height:44px;padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:15px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .flat{display:flex;flex-direction:column;gap:8px}
 .flat>*{background:var(--surface);border-radius:22px;overflow:hidden}
 
@@ -92,8 +118,11 @@ a.r:active,button.r:active:not(:disabled){background:rgba(255,255,255,.05)}
 .say-box{position:fixed;z-index:70;left:0;right:0;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 76px);display:flex;justify-content:center;pointer-events:none;padding:0 20px}
 .say-pop{background:var(--text);color:var(--ink);border-radius:22px;padding:11px 20px;font-size:15px;font-weight:500;animation:say .3s var(--out) both}
 @keyframes say{from{opacity:0;transform:translateY(12px)}}
-.pile-top button:focus-visible,.r:focus-visible,.solid:focus-visible,.round:focus-visible,.person:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
+.pile-top button:focus-visible,.r:focus-visible,.solid:focus-visible,.act:focus-visible,.answer-undo:focus-visible,.next-event:focus-visible,.round:focus-visible,.person:focus-visible{outline:2px solid var(--amber);outline-offset:-2px}
 @media(prefers-reduced-motion:reduce){.pile.live,.pile.live *,.say-pop{transition:none!important;animation:none!important}}
 .spec-link .rider-ico{flex:none;margin:0}
-.r-stage{min-height:320px;padding:14px}
+.spec-cat{font-size:15px;font-weight:500;color:var(--muted);margin:0 0 4px}
+.spec-gear{list-style:none;margin:0;padding:0}
+.spec-gear li{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:5px 0}
+.spec-gear .n{font-weight:600;font-variant-numeric:tabular-nums;flex-shrink:0}
 .r-tall .grid2 .btn{width:100%}

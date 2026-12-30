@@ -3,18 +3,19 @@ import FreshLink from '@/components/FreshLink';
 import HomePiles from '@/components/HomePiles';
 import Ico from '@/components/Ico';
 import PushToggle from '@/components/PushToggle';
-import { hm, dayName, dayCount, initial, wazeUrl } from '@/lib/format';
+import { hm, dayName, dayCount, initial, shortDate, wazeUrl } from '@/lib/format';
 import { hoursText } from '@/lib/hours';
 import { myStatus } from '@/lib/needs';
 import { firstName } from '@/lib/names';
 import './stack.css';
 
-// The big number: how far away the next event is. Today and tomorrow read as words.
+// How far away the next event is, read as a sentence with its heading: "האירוע הקרוב, בעוד 13 ימים".
 function Countdown({ date }) {
   const n = dayCount(date);
-  if (n <= 0) return <p className="big">היום</p>;
-  if (n === 1) return <p className="big">מחר</p>;
-  return <p className="big"><bdi>{n}</bdi><small>ימים</small></p>;
+  if (n <= 0) return <span className="big">היום</span>;
+  if (n === 1) return <span className="big">מחר</span>;
+  if (n === 2) return <span className="big"><small>בעוד</small>יומיים</span>;
+  return <span className="big"><small>בעוד</small><bdi>{n}</bdi><small>ימים</small></span>;
 }
 
 function Crew({ staff }) {
@@ -43,35 +44,33 @@ export default function HomeView({ me, events, hours, now = new Date() }) {
 
   return (
     <main className="page home">
-      <section className="hero" aria-label="האירוע הבא">
+      <section className="hero" aria-label="האירוע הקרוב">
         <div className="hero-top">
           <Link href="/me" className="avatar me" aria-label="הפרופיל שלי">{initial(name)}</Link>
           <Link href="/me" className="round" aria-label="חיבור ליומן בטלפון"><Ico name="calendar" w={2} /></Link>
           <img src="/icons/logo-white.png" alt="Afgan Sound & Light" width="44" height="44" />
         </div>
 
-        <div className="hero-copy">
-          <p className="hero-label">שלום {name} · {dateLine}</p>
-          {next ? (
-            <>
-              <p className="hero-label">האירוע הבא</p>
-              <Countdown date={next.event_date} />
-              <h1 className="hero-sub">{next.title}{next.location ? ` · ${next.location}` : ''}</h1>
-            </>
-          ) : (
-            <h1 className="big" style={{ fontSize: 44 }}>אין אירועים קרובים</h1>
-          )}
-        </div>
+        <p className="hero-label">שלום {name} · {dateLine}</p>
 
-        {next && (
-          <FreshLink href={`/events/${next.id}`} className="summary" aria-label={`${next.title}: להגיע ב-${hm(next.setup_time || next.start_time)}`}>
-            <span className="summary-t">
-              <span><span className="k">להגיע ב</span><b className="v"><bdi>{hm(next.setup_time || next.start_time)}</bdi></b></span>
-              <span><span className="k">{dayName(next.event_date)}</span><b className="v v2"><bdi>{hm(next.start_time)}–{hm(next.end_time)}</bdi></b></span>
+        {/* One coloured block holds everything about the next event, so it can't be read as part of the lists below. */}
+        {next ? (
+          <FreshLink href={`/events/${next.id}`} className="next-event">
+            <h1>האירוע הקרוב<Ico name="go" size={18} /></h1>
+            <Countdown date={next.event_date} />
+            <span className="next-what">
+              <b>{next.title}</b>
+              <span>{dayName(next.event_date)} {shortDate(next.event_date)}{next.location ? ` · ${next.location}` : ''}</span>
             </span>
-            <Crew staff={next.event_staff} />
+            <span className="summary">
+              <span className="summary-t">
+                <span><span className="k">להגיע ב</span><b className="v"><bdi>{hm(next.setup_time || next.start_time)}</bdi></b></span>
+                <span><span className="k">האירוע</span><b className="v v2"><bdi>{hm(next.start_time)}–{hm(next.end_time)}</bdi></b></span>
+              </span>
+              <Crew staff={next.event_staff} />
+            </span>
           </FreshLink>
-        )}
+        ) : <h1 className="big" style={{ fontSize: 44 }}>אין אירועים קרובים</h1>}
 
         {me.canEdit && <FreshLink className="btn cta-big" href="/events/new" data-cta="primary"><span className="ico"><Ico name="plus" w={2.6} /></span>אירוע חדש</FreshLink>}
         {next && !me.canEdit && next.location && <a className="btn cta-big light" href={wazeUrl(next.location)} target="_blank" rel="noreferrer">נווט בוויז ל{next.location}</a>}
