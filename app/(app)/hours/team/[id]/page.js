@@ -11,6 +11,7 @@ import { isMonth } from '@/lib/hours';
 
 export const dynamic = 'force-dynamic';
 
+// The hours are only for who may see them. Any other admin gets the person's rate and permissions here.
 export default async function WorkerHours({ params, searchParams }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -27,7 +28,7 @@ export default async function WorkerHours({ params, searchParams }) {
   return (
     <main className="page">
       <div className="head"><Link href="/manage" className="round" aria-label="חזרה לניהול"><Ico name="back" /></Link><h1>{person.name}</h1></div>
-      <HoursReport person={{ id: person.id, name: person.name }} rows={rows} now={now} initialMonth={isMonth(m) && m <= now ? m : now} email={me.profile.email} />
+      {me.seesHours && <HoursReport person={{ id: person.id, name: person.name }} rows={rows} now={now} initialMonth={isMonth(m) && m <= now ? m : now} email={me.profile.email} />}
       {person.members && <TeamPiles screen={`member-${id}`} myEmail={me.profile.email} members={[{ ...person.members, rate: (rates || []).find((r) => r.email === person.email) || null, joined: true }]} />}
     </main>
   );

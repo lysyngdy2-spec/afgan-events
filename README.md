@@ -21,9 +21,10 @@ Without either, the endpoint answers 503 with a friendly message.
 
 ## Work hours (`/hours`)
 
-Each worker logs from/to per event (`work_hours`, migration 016). The admin sees one table per worker and month at `/hours/team`
+Each worker logs from/to per event (`work_hours`, migration 016). Whoever is in `hours_viewers` (migration 019: Nir only) sees one table per worker and month at `/hours/team`
 and exports it as a Google Sheet in his own Drive (scope `drive.file`; needs the Google Sheets API enabled in the same Google Cloud project).
-On the 30th a pg_cron job calls `POST /api/hours-report` with a one-time token and the admins get a push.
+On the 30th a pg_cron job calls `POST /api/hours-report` with a one-time token and the same people get a push.
+Being an admin is not enough, and the list can't be changed from the app: `insert into hours_viewers select id from profiles where email = '...'` in the SQL editor.
 
 ## Reminder to leave
 
