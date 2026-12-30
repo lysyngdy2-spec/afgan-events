@@ -12,7 +12,7 @@ export default function MePiles({ email, phone, token, savePhone, rotateToken, c
   const state = useOpen('me');
   return (
     <div className="piles">
-      <Stack id="push" state={state} title="התראות" sub="הודעה כשמשבצים אותך לאירוע"><PushToggle /></Stack>
+      <Stack id="push" state={state} title="התראות" sub="שיבוץ חדש ותזכורת לצאת לאירוע"><PushToggle /></Stack>
       <Stack id="cal" state={state} title="חיבור ליומן" sub="כל אירוע נכנס ליומן לבד">
         <div className="r-form" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <p className="small muted">עושים את זה פעם אחת. מאז כל אירוע שלך נכנס ליומן, עם תזכורת שבוע לפני, יום לפני ו־3 שעות לפני.</p>

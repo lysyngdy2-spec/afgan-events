@@ -36,5 +36,5 @@ export async function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/((?!_next|icons|fonts|manifest.webmanifest|sw.js|favicon.ico|api/ics|api/hours-report|api/mcp|\\.well-known).*)'],
+  matcher: ['/((?!_next|icons|fonts|manifest.webmanifest|sw.js|favicon.ico|api/ics|api/hours-report|api/departure-reminder|api/mcp|\\.well-known).*)'],
 };
