@@ -3,7 +3,7 @@ import Link from 'next/link';
 import Ico from '@/components/Ico';
 import '@/components/stack.css';
 import '@/components/hours.css';
-import { requireAdmin, getClient } from '@/lib/session';
+import { requireHours, getClient } from '@/lib/session';
 import { crewMonth } from '@/lib/hoursData';
 import { initial, today } from '@/lib/format';
 import { hoursText, isMonth, monthLabel } from '@/lib/hours';
@@ -16,7 +16,7 @@ export default async function TeamHours({ searchParams }) {
   const month = isMonth(m) && m <= now ? m : now;
   const supabase = await getClient();
   const [, by, { data: people, error }] = await Promise.all([
-    requireAdmin(),
+    requireHours(),
     crewMonth(supabase, month),
     supabase.from('profiles').select('id, name, members(role, active), event_staff(user_id)').order('name').limit(1, { referencedTable: 'event_staff' }),
   ]);
