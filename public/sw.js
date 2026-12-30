@@ -6,7 +6,7 @@
 //    answered within SLOW_MS, the last copy of the page shows at once and the fresh one replaces
 //    it the moment it arrives.
 const STATIC = 'static-v1';
-const PAGES = 'pages-v1';
+const PAGES = 'pages-v2'; // v2: drops copies saved when every admin still saw the crew's hours
 const SLOW_MS = 350;
 // A saved page older than this is too old to flash up (the schedule has moved on): wait for the
 // server instead. It is still used when the phone is offline.

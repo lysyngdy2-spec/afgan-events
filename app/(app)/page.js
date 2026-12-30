@@ -15,6 +15,6 @@ export default async function Home() {
   eventsP.catch(() => {});
   hoursP.catch(() => {});
   const me = await getMe();
-  const [events, hours] = await Promise.all([eventsP, me.isAdmin ? hoursP : null]);
+  const [events, hours] = await Promise.all([eventsP, me.seesHours ? hoursP : null]);
   return <HomeView me={me} events={events} hours={hours} />;
 }
