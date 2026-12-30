@@ -11,7 +11,7 @@ export default async function EditPreset({ params }) {
   const supabase = await getClient();
   const [me, { data: preset, error }, { data: inventory }] = await Promise.all([
     getMe(),
-    supabase.from('spec_presets').select('id, name, icon, items, setup_time, start_time, end_time, notes').eq('id', id).maybeSingle(),
+    supabase.from('spec_presets').select('id, name, items, notes').eq('id', id).maybeSingle(),
     supabase.from('equipment').select('id, category, name, quantity, photo_url, tone, section, catalog_group'),
   ]);
   if (!me.canEdit) redirect('/');

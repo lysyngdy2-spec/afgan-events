@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { saveEvent, clashes, savePreset, deletePreset, deleteEvent, calendarPayload, setGoogleEventId } from '@/app/actions';
 import { cachedToken, goAuthorize, syncEvent } from '@/lib/gcal';
 import { useBusy, LEAVING } from '@/lib/useBusy';
-import SetBuilder from './SetBuilder';
+import GearPicker from './GearPicker';
 import EventSpec from './EventSpec';
 
 const VENDOR_TYPES = ['התקנת מסך לד', 'הקמת במה', 'טראסים ותלייה', 'השכרת ציוד הגברה', 'השכרת ציוד תאורה', 'גנרטור וחשמלאי', 'צלם / וידאו', 'DJ חיצוני', 'טכנאי נוסף', 'סבלים', 'הובלה / משאית', 'פירוטכניקה', 'אחר'];
@@ -13,7 +13,7 @@ const VENDOR_TYPES = ['התקנת מסך לד', 'הקמת במה', 'טראסים
 // Without it (editing, copying) the form opens with whatever spec the event already has.
 export default function EventForm({ initial, members, inventory: initialInventory, presets: initialPresets = [], isAdmin, myEmail, start, specFile, specFirst }) {
   const [inventory, setInventory] = useState(initialInventory);
-  // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
+  // Stable, so the memoised gear list doesn't redraw on every keystroke elsewhere in the form.
   const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
   const router = useRouter();
   const [f, setF] = useState(() => ({
@@ -39,7 +39,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
     const by = new Map(inventory.map((i) => [i.id, i]));
     const items = Object.entries(qty).filter(([id, n]) => n > 0 && by.has(id)).map(([id, quantity]) => ({ category: by.get(id).category, name: by.get(id).name, quantity }));
     setPresetMsg('');
-    const res = await savePreset({ name: presetName, items, setup_time: f.setup_time, start_time: f.start_time, end_time: f.end_time, notes: f.notes }).catch((x) => ({ error: x.message }));
+    const res = await savePreset({ name: presetName, items, notes: f.notes }).catch((x) => ({ error: x.message }));
     if (res.error) return setPresetMsg(res.error);
     setPresets((ps) => [...ps.filter((p) => p.id !== res.preset.id), res.preset].sort((a, b) => a.name.localeCompare(b.name, 'he')));
     setPresetName(''); setPresetMsg(`נשמר: ${res.preset.name}`);
@@ -104,7 +104,7 @@ export default function EventForm({ initial, members, inventory: initialInventor
   const specPart = (
     <>
       <EventSpec spec={spec} setSpec={setSpec} file={specFile} textFirst={start === 'text'} gear={gear} onGear={() => setGear(true)} onBusy={setSpecBusy} />
-      {gear && <SetBuilder inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} canAdd onAdded={onAdded} title="ציוד מהמחסן" />}
+      {gear && <GearPicker inventory={inventory} qty={qty} setQty={setQty} bookedBy={bookedBy} onAdded={onAdded} />}
       {short.length > 0 && <p className="small warn">חלק מהציוד תפוס באירוע אחר באותן שעות. אפשר להשלים מספק השכרה.</p>}
       {chosen.length > 0 && (
         <div className="row" style={{ gap: 8 }}>

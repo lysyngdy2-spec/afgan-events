@@ -4,13 +4,12 @@ import { addGear } from '@/app/actions';
 import { withTimeout } from '@/lib/withTimeout';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 import { GEAR_TYPES } from '@/lib/setMap';
-import { CATS } from '@/lib/gearCats';
-import GearObject from './GearObject';
+import { CATS, CAT_OF } from '@/lib/gearCats';
 import catalog from '@/lib/catalog.json';
 
 const SIDE = 720;
 
-// Square-crop the frame, shrink it and read its average colour (for the object's sides).
+// Square-crop the frame, shrink it and read its average colour (kept with the photo).
 async function toSquare(source, sw, sh) {
   const s = Math.min(sw, sh);
   const c = document.createElement('canvas');
@@ -30,9 +29,10 @@ async function toSquare(source, sw, sh) {
   return { blob, tone, preview: URL.createObjectURL(blob) };
 }
 
-// Add gear from a live photo: viewfinder -> the photo folds into an isometric object ->
-// name it, say what it is, how many -> into the warehouse.
-export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) {
+// Add one piece of gear to the warehouse: by a live photo or by name, then how many.
+// into = its type (a sub of lib/gearCats.js), when it's added from inside that type's list. Then the
+// place is known, and the form only asks for a name and a number.
+export default function AddGear({ into, onClose, onAdded, manual = false }) {
   const video = useRef(null);
   const file = useRef(null);
   const [stream, setStream] = useState(null);
@@ -43,9 +43,10 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
   const [mode, setMode] = useState(manual ? 'manual' : 'camera');
   const [name, setName] = useState('');
   // Where it goes in the gear list: category -> sub-category (-> which kind, only when the sub has a few).
-  const [pcat, setPcat] = useState(cat || 'sound');
-  const [place, setPlace] = useState(sub || null);
-  const [type, setType] = useState(() => GEAR_TYPES.find((t) => t.sub === sub)?.id || null);
+  const [pcat, setPcat] = useState(into ? CAT_OF(into.id) : 'sound');
+  const [place, setPlace] = useState(into?.id || null);
+  // Opened from inside a place with a few kinds, none is assumed: a guess would mislabel the gear.
+  const [type, setType] = useState(() => { const k = GEAR_TYPES.filter((t) => t.sub === into?.id); return k.length === 1 ? k[0].id : null; });
   const choose = (id) => { setPlace(id); setType(GEAR_TYPES.find((t) => t.sub === id).id); setErr(''); };
   const [qty, setQty] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -85,19 +86,22 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
   const pick = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
-    const bmp = await createImageBitmap(f);
-    setShot(await toSquare(bmp, bmp.width, bmp.height));
-    setStream(null);
+    e.target.value = ''; // so the same file can be picked again
+    try {
+      const bmp = await createImageBitmap(f);
+      setShot(await toSquare(bmp, bmp.width, bmp.height));
+      setStream(null);
+    } catch { setCamErr('התמונה לא נפתחה. נסה תמונה אחרת.'); }
   };
 
-  const t = GEAR_TYPES.find((x) => x.id === type) || GEAR_TYPES[0];
   const kinds = GEAR_TYPES.filter((x) => x.sub === place);
+  const t = kinds.find((x) => x.id === type) || kinds[0];
   // Suggestions from the catalog for the chosen kind, so typing a model is a tap.
   const models = (() => {
     if (!place) return [];
     const c = catalog.categories.find((x) => x.name === t.category);
     if (!c) return [];
-    const g = c.groups?.find((x) => x.name === t.group);
+    const g = type && c.groups?.find((x) => x.name === t.group);
     return g ? g.items : c.groups ? c.groups.flatMap((x) => x.items) : c.items || [];
   })();
 
@@ -117,7 +121,7 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
         if (up.error) throw new Error(up.error.message);
         photo_url = sb.storage.from('equipment').getPublicUrl(path).data.publicUrl;
       }
-      const res = await addGear({ name, section: place, category: t.category, group: t.group, quantity: qty, photo_url, tone: shot?.tone });
+      const res = await addGear({ name, section: place, category: t.category, group: type ? t.group : null, quantity: qty, photo_url, tone: shot?.tone });
       if (res.error) throw new Error(res.error);
       onAdded?.(res.row);
     } catch (e) { setErr(e.message || 'לא נשמר'); setBusy(false); }
@@ -130,7 +134,7 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
           <div className="cam-view">
             {stream ? <video ref={video} playsInline muted autoPlay /> : <div className="cam-empty">{camErr || 'פותח מצלמה…'}</div>}
             <div className="cam-frame" aria-hidden="true" />
-            <p className="cam-tip">מרכזים את הציוד בריבוע, על רקע נקי</p>
+            <p className="cam-tip" role="status">{(stream && camErr) || 'מרכזים את הציוד בריבוע, על רקע נקי'}</p>
           </div>
           <div className="cam-bar">
             <button type="button" className="chip" onClick={manual ? () => { setStream(null); setMode('manual'); } : onClose}>{manual ? 'חזרה' : 'ביטול'}</button>
@@ -142,18 +146,16 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
       ) : (
         <form className="cam-form" onSubmit={(e) => { e.preventDefault(); if (!busy) save(); }}>
           {shot ? (
-            <div className="fold" aria-hidden="true">
-              <img src={shot.preview} alt="" className="fold-flat" />
-              <span className="fold-obj"><GearObject photo={shot.preview} tone={shot.tone} shape={t.shape} size={180} /></span>
-            </div>
+            <img className="shot" src={shot.preview} alt="התמונה שצולמה" width="160" height="160" />
           ) : (
             <div className="manual-head">
-              <span className="fold-obj" key={type}><GearObject shape={t.shape} size={120} /></span>
-              <div><h2 className="set-title">ציוד חדש</h2><button type="button" className="chip" onClick={() => setMode('camera')}>הוסף תמונה</button></div>
+              <h2 className="set-title">{into ? `להוסיף ל${into.name}` : 'ציוד חדש'}</h2>
+              <button type="button" className="chip" onClick={() => setMode('camera')}>הוסף תמונה</button>
             </div>
           )}
           <label>איך קוראים לו?<input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל QSC K12 שחור" maxLength={80} list="gear-models" /></label>
           <datalist id="gear-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+          {!into && <>
           <div className="small muted">איפה זה ברשימה?</div>
           <div className="cat-tabs" role="tablist" aria-label="קטגוריה">
             {CATS.map((c) => <button key={c.id} type="button" role="tab" aria-selected={pcat === c.id} className={pcat === c.id ? 'on' : ''} onClick={() => setPcat(c.id)}>{c.name}</button>)}
@@ -161,9 +163,11 @@ export default function AddGear({ cat, sub, onClose, onAdded, manual = false }) 
           <div className="type-chips">
             {CATS.find((c) => c.id === pcat).subs.map((x) => <button key={x.id} type="button" aria-pressed={place === x.id} className={`chip ${place === x.id ? 'on' : ''}`} onClick={() => choose(x.id)}>{x.name}</button>)}
           </div>
+          </>}
+          {into && kinds.length > 1 && <div className="small muted">מה זה? (לא חובה)</div>}
           {kinds.length > 1 && (
-            <div className="type-chips kinds" aria-label="איזה?">
-              {kinds.map((x) => <button key={x.id} type="button" aria-pressed={type === x.id} className={`chip ${type === x.id ? 'on' : ''}`} onClick={() => setType(x.id)}>{x.label}</button>)}
+            <div className="type-chips kinds" role="group" aria-label="מה זה?">
+              {kinds.map((x) => <button key={x.id} type="button" aria-pressed={type === x.id} className={`chip ${type === x.id ? 'on' : ''}`} onClick={() => setType(into && type === x.id ? null : x.id)}>{x.label}</button>)}
             </div>
           )}
           <div className="row"><span>כמה יש במחסן?</span>

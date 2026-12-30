@@ -3,85 +3,74 @@ import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { savePreset, deletePreset } from '@/app/actions';
 import { useBusy, LEAVING } from '@/lib/useBusy';
-import PresetIcon, { PRESET_ICONS } from './PresetIcon';
-import SetBuilder from './SetBuilder';
+import GearPicker from './GearPicker';
 
 const key = (x) => `${x.category}|${x.name}`;
 
-// A saved set: the same live stage as an event, kept under a name to start the next event from.
+// A saved spec: a name, the same gear list as an event, and (folded) its notes. Hours belong to the event.
 export default function PresetBuilder({ inventory: initialInventory, preset, then }) {
   const router = useRouter();
   const [inventory, setInventory] = useState(initialInventory);
-  // Stable, so the memoised stage doesn't redraw on every keystroke elsewhere in the form.
-  const onAdded = useCallback((row) => setInventory((inv) => [...inv, row]), []);
+  // Stable, so the memoised gear list doesn't redraw on every keystroke in the name.
+  // Gear this spec already asked for comes in with the number it asked for.
+  const onAdded = useCallback((row) => {
+    setInventory((inv) => [...inv, row]);
+    return preset?.items?.find((x) => key(x) === key(row))?.quantity;
+  }, [preset]);
   const [name, setName] = useState(preset?.name || '');
-  const [icon, setIcon] = useState(preset?.icon || 'sound');
   const byKey = useMemo(() => new Map(initialInventory.map((i) => [key(i), i.id])), [initialInventory]);
   const [qty, setQty] = useState(() => Object.fromEntries((preset?.items || []).filter((x) => byKey.has(key(x))).map((x) => [byKey.get(key(x)), x.quantity])));
-  // Gear from older sets that is no longer in the warehouse: kept as is.
-  const extra = (preset?.items || []).filter((x) => !byKey.has(key(x)));
-  const [times, setTimes] = useState({ setup_time: preset?.setup_time?.slice(0, 5) || '', start_time: preset?.start_time?.slice(0, 5) || '', end_time: preset?.end_time?.slice(0, 5) || '' });
+  // Gear from older specs that is not in the warehouse: kept as is, until it is added here.
+  const stocked = useMemo(() => new Set(inventory.map(key)), [inventory]);
+  const extra = (preset?.items || []).filter((x) => !stocked.has(key(x)));
   const [notes, setNotes] = useState(preset?.notes || '');
   const [err, setErr] = useState('');
+  const [sure, setSure] = useState(false); // the first tap on delete only asks
   const [saving, run] = useBusy();
 
   const chosen = inventory.filter((i) => qty[i.id] > 0);
   const mine = chosen.map((i) => ({ category: i.category, name: i.name, quantity: qty[i.id] }));
-  const have = new Set(mine.map(key));
-  const items = [...mine, ...extra.filter((x) => !have.has(key(x)))];
+  const items = [...mine, ...extra];
   const save = () => run(async () => {
     setErr('');
-    const res = await savePreset({ id: preset?.id, name, icon, notes, ...times, items });
+    const res = await savePreset({ id: preset?.id, name, notes, items });
     if (res.error) return setErr(res.error);
     router.push(then || '/presets');
     router.refresh();
     return LEAVING;
   }, setErr);
-  const remove = () => run(async () => {
-    const res = await deletePreset(preset.id);
-    if (res.error) return setErr(res.error);
-    router.push('/presets');
-    router.refresh();
-    return LEAVING;
-  }, setErr);
+  const remove = () => {
+    if (!sure) return setSure(true);
+    run(async () => {
+      const res = await deletePreset(preset.id);
+      if (res.error) { setSure(false); return setErr(res.error); }
+      router.push('/presets');
+      router.refresh();
+      return LEAVING;
+    }, setErr);
+  };
+
+  const more = useMemo(() => ({
+    id: 'more', title: 'הערות',
+    summary: notes.trim() ? <span className="gp-note">{notes.trim()}</span> : 'לא חובה',
+    body: <textarea aria-label="הערות לצוות" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="למשל: להביא כבלי XLR רזרביים" />,
+  }), [notes]);
 
   return (
     <div className="builder">
-      <label className="name-field">
-        <span>שם המפרט</span>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל: חתונה 300 איש" maxLength={60} autoFocus={!preset} />
+      <label className="spec-name">שם המפרט
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="למשל חתונה 300 איש" maxLength={60} autoComplete="off" />
       </label>
 
-      <div className="icon-pick" role="radiogroup" aria-label="סמל">
-        {PRESET_ICONS.map((i) => (
-          <button key={i} type="button" role="radio" aria-checked={icon === i} aria-label={i} className={icon === i ? 'on' : ''} onClick={() => setIcon(i)}>
-            <PresetIcon name={i} />
-          </button>
-        ))}
-      </div>
-
-      <SetBuilder inventory={inventory} qty={qty} setQty={setQty} canAdd title="הציוד במפרט" onAdded={onAdded} />
+      <GearPicker inventory={inventory} qty={qty} setQty={setQty} onAdded={onAdded} extra={more} />
       {extra.length > 0 && <p className="small warn">לא במחסן: {extra.map((m) => `${m.name} ×${m.quantity}`).join(', ')}. נשארים במפרט.</p>}
 
-      <section className="panel" aria-label="שעות והערות">
-        <h2>שעות קבועות <span className="muted small">(לא חובה)</span></h2>
-        <div className="grid3">
-          <label>הקמה<input type="time" value={times.setup_time} onChange={(e) => setTimes((t) => ({ ...t, setup_time: e.target.value }))} /></label>
-          <label>התחלה<input type="time" value={times.start_time} onChange={(e) => setTimes((t) => ({ ...t, start_time: e.target.value }))} /></label>
-          <label>סיום<input type="time" value={times.end_time} onChange={(e) => setTimes((t) => ({ ...t, end_time: e.target.value }))} /></label>
-        </div>
-        <label>הערות לצוות<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="למשל: להביא כבלי XLR רזרביים" /></label>
-      </section>
-
-      {preset && <button type="button" className="btn ghost" disabled={saving} onClick={remove} style={{ color: 'var(--red-text)' }}>מחק את המפרט</button>}
-      {err && <p className="warn" role="alert">{err}</p>}
+      {preset && <button type="button" className="btn ghost" disabled={saving} onClick={remove} style={{ background: 'none', color: 'var(--red-text)' }}>{sure ? 'בטוח? נגיעה נוספת מוחקת' : 'מחק מפרט'}</button>}
       <div style={{ height: 80 }} />
       <div className="sticky-bottom glass">
-        <button type="button" className="btn full accent" disabled={saving} onClick={save}>
-          {saving ? 'שומר…' : chosen.length ? `שמור מפרט · ${items.length} פריטים` : 'שמור מפרט'}
-        </button>
+        {err && <p className="warn" role="alert" style={{ paddingBottom: 10, textAlign: 'center' }}>{err}</p>}
+        <button type="button" className="btn full accent" disabled={saving} onClick={save}>{saving ? 'שומר…' : 'שמור מפרט'}</button>
       </div>
     </div>
   );
 }
-
